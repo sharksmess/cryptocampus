@@ -1,0 +1,83 @@
+# CI de l'usine — rejoue sur un serveur neutre ce que close-slice.sh et
+# pre-push verifient en local. Le job s'appelle "ci" : c'est le nom exige
+# par la regle de protection de main.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    # Version fixe : ubuntu-latest change sous nos pieds (passage a Ubuntu 26 annonce).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci_only_not_a_secret
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CI: "true"
+      # Base jetable de la CI. Le mot de passe passe par PGPASSWORD (lu par pg
+      # et psql) : aucune URL ne contient d'identifiants, meme factices.
+      PGPASSWORD: ci_only_not_a_secret
+      TEST_DATABASE_ADMIN_URL: postgresql://postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      # Depot de cadrage (usine 1.6.6) : avant la tranche 001, pas d'application,
+      # donc seuls les secrets sont controles. Meme jugement que le pre-push ;
+      # supprimer package.json d'un depot qui en a un est refuse.
+      - name: Application presente ?
+        id: app
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          BASE=""
+          if [ -n "$BASE_REF" ]; then BASE="origin/$BASE_REF"; elif [ -n "$BEFORE" ]; then BASE="$BEFORE"; fi
+          MODE=$(bash scripts/app-present.sh "$BASE")
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "Depot : $MODE"
+      # Version de pnpm lue dans package.json ("packageManager", impose par install-project).
+      - uses: pnpm/action-setup@v5
+        if: steps.app.outputs.mode == 'app'
+      - uses: actions/setup-node@v5
+        if: steps.app.outputs.mode == 'app'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.app.outputs.mode == 'app'
+      - name: Controle de types et lint
+        if: steps.app.outputs.mode == 'app'
+        run: pnpm run check
+      - name: Preparation base de test (propre au projet)
+        if: steps.app.outputs.mode == 'app'
+        run: pnpm run --if-present ci:db-setup
+      - name: Tests
+        if: steps.app.outputs.mode == 'app'
+        run: pnpm test
+      - name: Build
+        if: steps.app.outputs.mode == 'app'
+        # Meme commande qu'en local (close-slice.sh) : environnement de ci/build.env seul.
+        run: bash scripts/ci-build.sh
+      - name: Audit des dependances de production
+        if: steps.app.outputs.mode == 'app'
+        run: pnpm audit --prod --audit-level=moderate
+      - name: Secrets dans l'historique de la PR
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
