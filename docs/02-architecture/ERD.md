@@ -321,6 +321,19 @@ Pas de `TRUNCATE`, pas de `REFERENCES`, pas de `TRIGGER`. Un droit manquant echo
 
 `DELETE FROM users WHERE id = <utilisateur de session>` supprime en cascade `sessions`, `accounts` et `lesson_progress` : aucune donnee du compte ne survit, aucune ligne orpheline, aucun `deleted_at` a filtrer (E-08). Restent hors cascade, par construction : `verifications` (a supprimer par identifiant dans la meme transaction, ou expiration) et `rate_limits` (cle IP, non rattachee a un compte, purgee apres 24 h, D-045). Pas de suppression logique : le PRD ne l'exige pas.
 
+## Ecarts constates a l'installation (tranche 001)
+
+Releves a l'installation de Better-Auth 1.7.30, drizzle-orm 0.45.4 et drizzle-kit 0.31.11 (journal `docs/03-slices/001-progress.md`). Aucun ne change le modele ci-dessus.
+
+- **Emplacement des migrations** : `apps/web/src/db/migrations/` (`out` de `drizzle.config.ts`), dans le perimetre de code de la tranche. `0000_clumsy_genesis.sql` (genere : tables, contraintes, index) puis `0001_roles-et-droits.sql` (personnalisee : role et droits).
+- **Droits dans la migration personnalisee suivante**, pas dans celle qui cree les tables : une migration generee ne se retouche pas a la main (E-16). Chaque droit reste lisible table par table dans `0001`.
+- **Creation du role compatible avec Neon** : sur Neon, le role de migration n'est pas superutilisateur, et Postgres refuse alors toute clause `SUPERUSER`, `REPLICATION` ou `BYPASSRLS` dans `ALTER ROLE`, meme negative. La migration cree le role avec tous ses attributs, reimpose `LOGIN NOCREATEDB NOCREATEROLE` a chaque passage, et ne reimpose `NOSUPERUSER NOBYPASSRLS NOREPLICATION` que si l'un d'eux est faux (un role privilegie fait alors echouer la migration, bruyamment). `NOREPLICATION` est ajoute aux attributs de l'ERD.
+- **Noms des contraintes et index** : `users_email_key`, `users_email_lowercase`, `users_email_length`, `users_name_empty`, `users_image_null`, `users_age_declared_true`, `sessions_token_key`, `sessions_user_id_idx`, `sessions_ip_address_null`, `sessions_user_agent_null`, `accounts_provider_account_key`, `accounts_user_credential_key` (partiel), `accounts_provider_credential`, `accounts_credential_password`, `verifications_identifier_idx`, `rate_limits_key_key`, `rate_limits_count_non_negative`.
+- **Points a verifier (ERD, « Tables Better-Auth »)** : l'option d'identifiant est bien `advanced.database.generateId` (lignes Better-Auth en UUIDv7, y compris `rate_limits`, test AC4) ; `usePlural: true` attend les cles `users`, `sessions`, `accounts`, `verifications`, `rateLimits` ; Better-Auth met l'e-mail en minuscules, et la route enveloppe retire aussi les espaces avant (contrat `Email`).
+- **Cle du limiteur** : `<ip>|<chemin>` (separateur `|`), par exemple `127.0.0.1|/sign-in/email`. Sans IP determinable, Better-Auth 1.7.30 utilise une cle commune `no-trusted-ip|<chemin>` : le limiteur ferme, il ne s'efface pas (ADR-0005). Le compteur est desormais mis a jour de facon atomique (`consume` par increment conditionnel) : la limite « compteur non atomique en rafale concurrente » de la section `rate_limits` ne vaut plus pour cette version.
+- **Purge du limiteur par Better-Auth** : quand une fenetre expire pour une cle, Better-Auth supprime aussi les lignes plus vieilles que la plus longue fenetre configuree (15 minutes). La purge a 24 h a la connexion (D-045) reste en place pour les cles qui ne reviennent jamais.
+- **Inscription en transaction** : adaptateur en `transaction: true` ; utilisateur et compte `credential` sont crees ensemble, et `age_declared_at` prend l'heure de debut de cette transaction.
+
 ---
 
 ## Decisions
