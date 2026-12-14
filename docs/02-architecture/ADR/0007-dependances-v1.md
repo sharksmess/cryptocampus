@@ -1,6 +1,6 @@
 # ADR-0007 — Dependances de la V1 (tranche 001)
 
-- **Statut** : propose par l'implementeur de la tranche 001 ; liste validee par l'humain avec le contrat (D-050). **Reste a trancher par l'humain** : la licence MPL-2.0 de `@axe-core/playwright` (hors de la liste MIT, Apache-2.0, BSD, ISC de `rules/dependencies.md`).
+- **Statut** : accepte. Liste validee par l'humain avec le contrat (D-050) ; licence MPL-2.0 de `@axe-core/playwright` acceptee par l'humain pour les tests seulement (D-054), exception a la liste MIT, Apache-2.0, BSD, ISC de `rules/dependencies.md`.
 - **Date** : 2026-12-14
 - **Phase** : 3 (tranche 001)
 
@@ -52,7 +52,7 @@
 - Paquet `uuid` : remplace par un generateur interne (ADR-0006).
 
 ## Consequences
-- **Licence MPL-2.0 de `@axe-core/playwright`** : copyleft faible au niveau du fichier, sans effet sur le code de cryptocampus tant que ses fichiers ne sont ni modifies ni distribues ; dependance de test, jamais livree. La regle des dependances renvoie toute autre licence a l'humain : **decision humaine attendue** (accepter pour les tests seulement, ou retirer le controle axe et amender AC10).
+- **Licence MPL-2.0 de `@axe-core/playwright`** : copyleft faible au niveau du fichier, sans effet sur le code de cryptocampus tant que ses fichiers ne sont ni modifies ni distribues ; dependance de test, jamais livree. La regle des dependances renvoie toute autre licence a l'humain : **acceptee pour les tests seulement (D-054)**. Option ecartee : retirer le controle axe et amender AC10. Une dependance MPL-2.0 de production repasserait par l'humain.
 - Mises a jour par Dependabot (PR hebdomadaires). Aucune pre-version.
 
 ## Signal de reexamen
