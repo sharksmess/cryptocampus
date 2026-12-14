@@ -28,7 +28,7 @@
 - Prix de Scalingo et Clever Cloud illisibles sur leurs pages officielles : comparatif fait sans eux.
 
 ## Etat a la fin
-Architecture complete, en attente du gate humain d'architecture. Aucune ligne de code.
+Architecture approuvee par l'humain le 2026-12-14 (D-046) ; `stack.json` gele a cette date. Approbation versionnee dans la PR `docs/gate-architecture`. Aucune ligne de code.
 
 ## Etape suivante
-Gate d'architecture par l'humain, puis ouverture de la tranche 001 `compte-mise-en-ligne`.
+Ouverture de la tranche 001 `compte-mise-en-ligne`, sur instruction de l'humain.
