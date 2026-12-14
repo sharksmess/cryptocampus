@@ -6,7 +6,7 @@ import {
   post, sessionCookieOf, sessionUserOf, signIn, signUp, signUpBody,
 } from "../support/api";
 import { SignUpOutput } from "../support/contracts";
-import { closeAdminPool, count, one, rows } from "../support/db";
+import { closeAdminPool, count, one, resetRateLimits, rows } from "../support/db";
 import { newIdentity, passwordOfLength } from "../support/identity";
 import { UUID_V7 } from "../support/uuid";
 
@@ -175,6 +175,7 @@ describe("AC3 — e-mail deja inscrit : SIGN_UP_REJECTED, doublon et concurrence
 
   it("AC3 — trois inscriptions concurrentes du meme e-mail : exactement un compte, les autres SIGN_UP_REJECTED, jamais 500", async () => {
     const who = newIdentity("ac3-concurrence");
+    await resetRateLimits();
     const results = await Promise.all(
       [0, 1, 2].map(() => post("/api/auth/sign-up/email", signUpBody(who), { resetLimiter: false })),
     );

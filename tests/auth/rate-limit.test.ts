@@ -2,7 +2,7 @@
 // X-Forwarded-For ; seuls les tests « sans IP » visent le serveur directement.
 import { afterAll, describe, expect, it } from "vitest";
 import { describeResponse, expectErrorBody, expectStatus, post, signUpBody, signUp, type ApiResponse } from "../support/api";
-import { adminPool, closeAdminPool, count, rows } from "../support/db";
+import { adminPool, closeAdminPool, count, resetRateLimits, rows } from "../support/db";
 import { newIdentity, passwordOfLength } from "../support/identity";
 
 afterAll(closeAdminPool);
@@ -43,6 +43,7 @@ describe("AC6 — limiteur par IP, connexion", () => {
 
 describe("AC6 — limiteur par IP, inscription (D-051)", () => {
   it("AC6 — 3 inscriptions passent, la 4e recoit 429 RATE_LIMITED et ne cree aucun compte", async () => {
+    await resetRateLimits();
     const people = [0, 1, 2, 3].map((i) => newIdentity(`ac6-inscription-${i}`));
     for (const [i, who] of people.slice(0, 3).entries()) expectStatus(await signUpWith(who, i), 200);
     const fourth = people[3] ?? newIdentity("ac6-inscription-3");
@@ -90,6 +91,7 @@ describe("AC6 — fenetre de 15 minutes", () => {
   });
 
   it("AC6 — meme regle pour l'inscription : fenetre ecoulee, la 4e inscription passe", async () => {
+    await resetRateLimits();
     const people = [0, 1, 2, 3].map((i) => newIdentity(`ac6-fenetre-inscription-${i}`));
     for (const [i, who] of people.slice(0, 3).entries()) expectStatus(await signUpWith(who, i), 200);
     const fourth = people[3] ?? newIdentity("ac6-fenetre-inscription-3");
