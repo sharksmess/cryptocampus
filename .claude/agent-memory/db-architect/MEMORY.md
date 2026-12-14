@@ -1,0 +1,3 @@
+- [Schema invariants](schema-invariants.md) — ERD v1 invariants: single-user no RLS, content outside DB, progress upsert, Better-Auth CHECKs
+- [Better-Auth / Neon pitfalls](pitfalls-better-auth-neon.md) — IP-only login limiter (D-022), CLI output, neon_superuser, IP header
+- [Rejected options](rejected-options.md) — schema options rejected in ERD v1 and why
