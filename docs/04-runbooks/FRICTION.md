@@ -10,7 +10,9 @@ qui a derive, un gabarit incomplet, une decision qu'on a du reprendre.
 
 | Date | Ou | Ce qui s'est passe | Contournement | Se reproduira ? |
 |---|---|---|---|---|
-| | | | | oui / non / peut-etre |
+| 2026-12-14 | architecture, delegation a `db-architect` | L'orchestrateur a transmis au sous-agent une cle « par compte » pour le limiteur avant que l'humain tranche (D-022 : IP seule) ; premiere version de l'ERD a reprendre | Message correctif au sous-agent, ERD revise | peut-etre : ne transmettre a un sous-agent que des points tranches, marquer les autres « a trancher » |
+| 2026-12-14 | hook `block-dangerous`, versionnement du gate PRD | Commande qui enchainait une ecriture redirigee et `git add .gates/...` refusee ; puis une ecriture d'ERD par heredoc refusee parce que son texte citait la commande d'approbation du gate | `git add` seul ; edition par l'outil d'edition plutot que par le shell | oui : le hook filtre le texte de la commande, pas l'intention ; ecrire la doc avec l'outil d'edition |
+| 2026-12-14 | `.claude/skills/architect` | La skill reference `references/stacks/<profile>.md`, absent du projet (seulement dans `C:\dev\saas-factory`) | Lecture dans le depot de l'usine | oui, a remonter a l'usine (copier la reference du profil a l'installation) |
 
 <!-- Exemple :
 | 2026-09-18 | /slice 012 | Le perimetre ne couvrait pas apps/web/lib/auth.ts, l'implementeur s'est bloque | Elargi le scope a la main | oui, /slice doit inclure les fichiers partages touches par une route |
