@@ -1,6 +1,6 @@
 # PRD — cryptocampus
 
-Version 1, redigee le 2026-12-14 par l'orchestrateur a partir de la note de cadrage (`docs/00-context/NOTE-CADRAGE.md`) et des reponses de l'humain du meme jour (decisions D-006 a D-010). Statut : **en attente d'approbation humaine** (`.\gates.ps1 approve-prd`).
+Version 1, redigee le 2026-12-14 par l'orchestrateur a partir de la note de cadrage (`docs/00-context/NOTE-CADRAGE.md`) et des reponses de l'humain du meme jour (decisions D-006 a D-010, puis revue des hypotheses D-012 et D-013). Statut : **en attente d'approbation humaine** (`.\gates.ps1 approve-prd`).
 
 Les regles de la section 2 de la note de cadrage (eduquer sans conseiller, aucune promotion, jamais d'argent reel, avertissement visible, les risques avant les promesses) sont **reprises ici comme exigences** et ne se rediscutent pas dans les tranches.
 
@@ -83,10 +83,10 @@ Notation : `US-NN`, criteres `CA-NN.n`. Chaque critere est verifiable par un tes
 
 ### US-01 — S'inscrire
 En tant que debutant, je veux creer un compte pour retrouver ma progression.
-- CA-01.1 Une inscription avec e-mail valide, mot de passe d'au moins 8 caracteres et case « J'ai 18 ans ou plus » cochee cree le compte et connecte l'utilisateur, qui arrive sur son parcours.
+- CA-01.1 Une inscription avec e-mail valide, mot de passe d'au moins 12 caracteres et case « J'ai 18 ans ou plus » cochee cree le compte et connecte l'utilisateur, qui arrive sur son parcours.
 - CA-01.2 Une inscription sans la case d'age cochee est refusee avec un message en francais ; aucun compte n'est cree.
 - CA-01.3 Une inscription avec un e-mail deja utilise est refusee avec un message qui **ne revele pas** que l'adresse existe deja (meme message et meme code que tout autre refus d'inscription).
-- CA-01.4 Une inscription avec un e-mail mal forme ou un mot de passe de moins de 8 caracteres est refusee avec un message en francais.
+- CA-01.4 Une inscription avec un e-mail mal forme ou un mot de passe de moins de 12 caracteres est refusee avec un message en francais.
 - CA-01.5 Le mot de passe n'est jamais stocke en clair ni renvoye dans une reponse.
 - CA-01.6 La date et l'heure de la declaration d'age sont enregistrees avec le compte ; aucune date de naissance n'est demandee.
 
@@ -190,9 +190,9 @@ En tant qu'apprenant, je veux voir ou j'en suis.
 
 ## Hypotheses prises
 
-A confirmer ou corriger par l'humain a l'approbation du PRD. Chacune est une decision au sens du registre ; elle y entre a l'approbation.
+Revues par l'humain le 2026-12-14 : H-01 corrigee (D-012), H-02 a H-10 validees (D-013).
 
-- **H-01** Mot de passe : 8 caracteres minimum, sans autre regle de composition (recommandation actuelle de la CNIL et du NIST privilegiant la longueur ; ajustable a l'architecture).
+- **H-01** Mot de passe : **12 caracteres minimum**, sans autre regle de composition (correction humaine, D-012 : recommandation de la CNIL lorsque le mot de passe est la seule protection du compte). Valeur initialement proposee et ecartee : 8 caracteres.
 - **H-02** Le message de refus d'inscription est identique quel que soit le motif lie a l'existence du compte (CA-01.3), pour ne pas reveler qu'une adresse est inscrite.
 - **H-03** Aucun e-mail envoye en V1 privee (pas de verification d'adresse, pas de reinitialisation de mot de passe). La reinitialisation de mot de passe et un service d'envoi d'e-mails deviennent des prealables a la porte `release`.
 - **H-04** Une lecon rouverte reprend a son premier ecran ; seule la fin de lecon (quiz soumis) est enregistree.
