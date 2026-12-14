@@ -25,7 +25,7 @@ Societe francaise, regions europeennes, credits gratuits sans carte, PostgreSQL 
 **Option A**, choisie par l'humain sur recommandation de l'orchestrateur. Critere decisif : le seul des trois dont la documentation garantit qu'un `X-Forwarded-For` forge est jete, ce qui rend la configuration du limiteur verifiable sans deviner ; puis le cout nul en phase privee.
 
 Configuration qui en decoule (tranche 001) :
-1. Region des fonctions : `fra1` (meme region que la base Neon, latence minimale). Si Hobby n'autorise pas ce choix, la tranche 001 s'arrete et remonte le point (pas de bascule silencieuse vers `iad1`, hors UE).
+1. Region des fonctions : `fra1` (meme region que la base Neon, latence minimale), reglee dans `vercel.json` (`"regions": ["fra1"]`). Les comptes Hobby peuvent choisir une region unique pour leurs fonctions (changelog Vercel, source fournie par l'humain le 2026-12-14, D-021). La tranche 001 **verifie a la premiere mise en ligne** que les fonctions tournent bien en `fra1` (region affichee par Vercel pour le deploiement) et le consigne dans sa fiche de preuves ; un ecart (`iad1` par defaut, hors UE) arrete la tranche, sans bascule silencieuse.
 2. Base : projet Neon en `aws-eu-central-1`, branche de production distincte ; la base de test reste locale (les secrets de production ne servent jamais aux tests, CA-13.4).
 3. IP client du limiteur : lue dans `x-forwarded-for` (ou `x-real-ip`) **uniquement** quand l'application tourne sur Vercel (variable `VERCEL` validee par le schema d'environnement) ; hors Vercel, ces en-tetes ne sont pas fiables et le limiteur se cle sur le compte. Le test CA-02.3 envoie un `X-Forwarded-For` different a chaque essai et exige `429` a la 4e tentative : le limiteur est donc cle sur le **compte** (e-mail normalise) en plus de l'IP.
 4. Stockage du limiteur : **en base**, pas en memoire (les instances serverless ne partagent rien) ; detail dans l'ERD.
@@ -43,7 +43,7 @@ Configuration qui en decoule (tranche 001) :
 Ouverture au public (`release`), passage au payant, besoin d'un hebergeur souverain francais, depassement des quotas gratuits, ou un test CA-02.3 qui montre qu'une IP forgee passe malgre la documentation.
 
 ## Sources (consultees le 2026-12-14)
-- Vercel : https://vercel.com/docs/headers/request-headers ; https://vercel.com/docs/deployment-protection ; https://vercel.com/docs/plans/hobby ; https://vercel.com/docs/functions/configuring-functions/region ; https://vercel.com/docs/regions ; https://vercel.com/pricing
+- Vercel : https://vercel.com/changelog/hobby-customers-can-now-select-their-preferred-region-for-serverless (fournie par l'humain) ; https://vercel.com/docs/headers/request-headers ; https://vercel.com/docs/deployment-protection ; https://vercel.com/docs/plans/hobby ; https://vercel.com/docs/functions/configuring-functions/region ; https://vercel.com/docs/regions ; https://vercel.com/pricing
 - Neon : https://neon.com/pricing ; https://neon.com/docs/introduction/regions
 - Scalingo : https://doc.scalingo.com/platform/networking/public/routing ; https://scalingo.com/pricing ; https://doc.scalingo.com/platform/getting-started/free-trial ; https://doc.scalingo.com/platform/internals/regions
 - Clever Cloud : https://www.clever.cloud/developers/doc/manage/request-flow/ ; https://www.clever.cloud/developers/doc/deploy/databases/postgresql/ ; https://www.clever.cloud/developers/doc/manage/scaling/ ; https://www.clever.cloud/pricing/
