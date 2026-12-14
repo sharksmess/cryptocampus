@@ -1,0 +1,22 @@
+/**
+ * Connexion de l'application : role `cryptocampus_app` (DATABASE_URL), jamais le proprietaire.
+ * Une instance par processus, creee a la premiere utilisation (aucune connexion au build).
+ * Sur Vercel, DATABASE_URL est la chaine *pooled* de Neon : le pool local reste petit.
+ */
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import pg from "pg";
+import { loadServerEnv } from "../lib/env";
+import { authSchema } from "./schema";
+
+export type Database = NodePgDatabase<typeof authSchema>;
+
+let database: Database | undefined;
+
+export function getDb(): Database {
+  if (!database) {
+    const env = loadServerEnv();
+    const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5, idleTimeoutMillis: 10_000 });
+    database = drizzle(pool, { schema: authSchema });
+  }
+  return database;
+}
