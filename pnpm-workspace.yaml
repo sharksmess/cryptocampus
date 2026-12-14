@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+
+# Scripts d'installation (rules/dependencies.md, ADR-0007).
+allowBuilds:
+  # binaire natif de drizzle-kit et de vitest (vite) : indispensable a leur execution
+  esbuild: true
