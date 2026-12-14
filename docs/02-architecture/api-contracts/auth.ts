@@ -62,8 +62,7 @@ export const SignUpOutput = z.object({ user: PublicUser });
  *  - 401 INVALID_CREDENTIALS : e-mail inconnu ou mauvais mot de passe, meme message (CA-02.2).
  *  - 429 RATE_LIMITED : 4e tentative depuis une meme IP client dans la fenetre du limiteur,
  *    l'IP etant celle posee par Vercel, jamais un `X-Forwarded-For` forge (CA-02.3, ADR-0005,
- *    D-022). Aucune limite par compte en V1. La fenetre est fixee dans la tranche qui livre
- *    la connexion et notee au registre.
+ *    D-022). Aucune limite par compte en V1. Fenetre de 15 minutes (D-042).
  */
 export const SignInInput = z.object({
   email: Email,
