@@ -1,0 +1,21 @@
+# Tranche 001 — compte-mise-en-ligne. Un motif shell par ligne (`*` couvre aussi les sous-dossiers).
+# Application Next.js : manifeste, configuration, code, migrations
+apps/web/package.json
+apps/web/tsconfig.json
+apps/web/next.config.ts
+apps/web/eslint.config.mjs
+apps/web/drizzle.config.ts
+apps/web/vercel.json
+apps/web/src/app/*
+apps/web/src/lib/*
+apps/web/src/db/*
+apps/web/src/components/*
+apps/web/src/proxy.ts
+apps/web/src/middleware.ts
+# Tests de la tranche (tests/_factory n'en fait pas partie)
+tests/auth/*
+tests/db/*
+tests/e2e/*
+tests/env/*
+tests/deploy/*
+tests/support/*
