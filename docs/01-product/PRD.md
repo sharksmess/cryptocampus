@@ -93,7 +93,7 @@ En tant que debutant, je veux creer un compte pour retrouver ma progression.
 ### US-02 — Se connecter et se deconnecter
 - CA-02.1 Une connexion avec les bons identifiants ouvre une session et mene au parcours.
 - CA-02.2 Une connexion avec un mauvais mot de passe ou un e-mail inconnu renvoie le meme message generique, sans indiquer lequel est faux.
-- CA-02.3 Limiteur : pour un meme compte, la 4e tentative de connexion echouee dans la fenetre du limiteur est refusee avec `429`, **y compris quand chaque tentative porte un `X-Forwarded-For` different** (la source de l'adresse IP est celle de l'hebergeur choisi ; test avec le limiteur actif).
+- CA-02.3 Limiteur : depuis une meme adresse IP client, la 4e tentative de connexion echouee dans la fenetre du limiteur est refusee avec `429`, **y compris quand chaque tentative porte un `X-Forwarded-For` different** (la source de l'adresse IP est celle de l'hebergeur choisi, qui ecrase cet en-tete, ADR-0003 ; test avec le limiteur actif). Aucune limite par compte en V1 (D-022) : elle permettrait a un tiers qui connait un e-mail de bloquer ce compte ; elle est tranchee avant l'ouverture au public. *(Formulation precedente, approuvee avec le PRD : « pour un meme compte » ; corrigee par D-022.)*
 - CA-02.4 La deconnexion invalide la session : une requete ulterieure avec l'ancien cookie vers une page de lecon redirige vers la connexion.
 
 ### US-03 — Acceder aux lecons seulement connecte

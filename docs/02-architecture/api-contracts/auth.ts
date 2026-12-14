@@ -11,7 +11,7 @@
  */
 import { z } from "zod";
 
-/** E-mail normalise : espaces retires, minuscules. Sert aussi de cle au limiteur (ADR-0003). */
+/** E-mail normalise : espaces retires, minuscules. */
 export const Email = z
   .string()
   .trim()
@@ -60,9 +60,10 @@ export const SignUpOutput = z.object({ user: PublicUser });
  * Erreurs :
  *  - 400 INVALID_INPUT : corps hors schema.
  *  - 401 INVALID_CREDENTIALS : e-mail inconnu ou mauvais mot de passe, meme message (CA-02.2).
- *  - 429 RATE_LIMITED : 4e echec pour un meme compte dans la fenetre du limiteur, quelle que
- *    soit l'IP annoncee dans `X-Forwarded-For` (CA-02.3, ADR-0003). La fenetre est fixee
- *    dans la tranche qui livre la connexion et notee au registre.
+ *  - 429 RATE_LIMITED : 4e tentative depuis une meme IP client dans la fenetre du limiteur,
+ *    l'IP etant celle posee par Vercel, jamais un `X-Forwarded-For` forge (CA-02.3, ADR-0005,
+ *    D-022). Aucune limite par compte en V1. La fenetre est fixee dans la tranche qui livre
+ *    la connexion et notee au registre.
  */
 export const SignInInput = z.object({
   email: Email,
