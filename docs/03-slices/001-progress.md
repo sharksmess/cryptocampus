@@ -68,3 +68,4 @@ Logs : `.logs/check-2.log`, `.logs/test-full-1.log` (Vitest, `pnpm test` s'arret
   - AC10 « visible sans action » : avertissement visible, ni replie (`<details>`), ni cache (`hidden`, `aria-hidden`) ; pas d'exigence de position dans le premier ecran ;
   - parties d'AC14 hors suite : gitleaks et build de CI avec `ci/build.env`, prouves par la CI et la fiche de preuves.
 - Faux positif gitleaks sur un mot de passe litteral de test : remplace par le generateur `passwordOfLength`, sans exception ajoutee a gitleaks.
+- Correctif de l'etat initial de deux tests (defaut du test, pas du code, commit b66e563) : AC3 concurrence (`sign-up.test.ts`) et AC6 inscriptions (`rate-limit.test.ts`) supposaient le limiteur vide ; `resetRateLimits()` ajoute en tete (et, par explicitation, en tete du test AC6 de fenetre d'inscription). Aucune assertion modifiee ; D-051 : toute inscription compte.
