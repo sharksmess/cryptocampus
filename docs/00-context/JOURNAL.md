@@ -5,4 +5,4 @@ Historique du projet, **une entree par etape franchie** (tranche livree, adoptio
 | # | Dates | Etape | Resultat | Preuves |
 |---|---|---|---|---|
 | 01 | 2026-12-14 | [PRD de la V1](journal/01-prd.md) | PRD approuve (D-014) | PR `docs/cadrage` |
-| 02 | 2026-12-14 | [Architecture de la V1](journal/02-architecture.md) | Soumise au gate d'architecture | PR `docs/cadrage` |
+| 02 | 2026-12-14 | [Architecture de la V1](journal/02-architecture.md) | Approuvee (D-046), socle gele | PR `docs/cadrage`, PR `docs/gate-architecture` |
