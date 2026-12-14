@@ -5,3 +5,10 @@ packages:
 allowBuilds:
   # binaire natif de drizzle-kit et de vitest (vite) : indispensable a leur execution
   esbuild: true
+
+# Failles transitives (rules/dependencies.md).
+overrides:
+  # GHSA-67mh-4wv8-2f99 (modere) : esbuild <=0.24.2 via drizzle-kit > @esbuild-kit/core-utils.
+  # Le serveur de developpement d'esbuild n'est pas utilise ; montee a la version deja
+  # presente dans l'arbre plutot qu'une exception d'audit (ADR-0007).
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
