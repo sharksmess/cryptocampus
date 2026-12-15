@@ -165,6 +165,11 @@ async function getSession(request: Request): Promise<Response> {
   return withCookiesOf(native, Response.json({ user: { id: user.id, email: user.email }, session: { expiresAt } }, { status: 200 }));
 }
 
+function isJson(request: Request): boolean {
+  const mediaType = (request.headers.get("content-type") ?? "").split(";")[0] ?? "";
+  return mediaType.trim().toLowerCase() === "application/json";
+}
+
 type Handler = (request: Request) => Promise<Response>;
 
 const ROUTES: Readonly<Record<string, Handler>> = {
@@ -179,6 +184,9 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
   const path = pathname.startsWith(`${AUTH_BASE_PATH}/`) ? pathname.slice(AUTH_BASE_PATH.length) : "";
   const handler = ROUTES[`${request.method} ${path}`];
   if (!handler) return new Response(null, { status: 404 });
+  // Seul le JSON est accepte (D-065) : un formulaire tiers en text/plain ne passe pas, et le
+  // refus a lieu avant Better-Auth, donc sans compter dans le limiteur (comme un corps invalide).
+  if (request.method === "POST" && !isJson(request)) return errorResponse("INVALID_INPUT");
   try {
     return await handler(request);
   } catch (error) {
