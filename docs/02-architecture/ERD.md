@@ -121,9 +121,9 @@ A verifier a l'installation de Better-Auth (aucune dependance n'est encore insta
 **Index** : UNIQUE sur `email` (recherche a la connexion et unicite de compte). Aucun autre.
 
 **Declaration Better-Auth** des ajouts (`user.additionalFields`) :
-- `ageDeclared: { type: "boolean", required: true, input: true }` : Better-Auth refuse une inscription ou le champ manque ; le CHECK refuse `false`. Avant Better-Auth, un `hooks.before` sur `/sign-up/email` valide le corps par Zod (`z.literal(true)`) pour renvoyer le message francais et le code uniformes exiges par CA-01.2 et CA-01.3 : le CHECK est la derniere barriere, pas le chemin nominal (une violation de CHECK produit une erreur 500, pas un refus propre).
+- `ageDeclared: { type: "boolean", required: true, input: true }` : Better-Auth refuse une inscription ou le champ manque ; le CHECK refuse `false`. Avant Better-Auth, la route enveloppe de `/api/auth/*` (`apps/web/src/lib/auth-route.ts`, D-056 ; elle remplace le `hooks.before` prevu a l'origine) valide le corps de `/sign-up/email` par le contrat Zod (`z.literal(true)`) pour renvoyer le message francais et le code uniformes exiges par CA-01.2 et CA-01.3 : le CHECK est la derniere barriere, pas le chemin nominal (une violation de CHECK produit une erreur 500, pas un refus propre).
 - `age_declared_at` **n'est pas declare** a Better-Auth : il n'est ni saisissable par le client ni modifiable par `/update-user`, et la valeur par defaut de la base le remplit. Le lire passe par notre module d'acces (aucun ecran ne l'affiche en V1).
-- Le meme `hooks.before` force `name = ''` et retire `image` du corps de `/sign-up/email` et `/update-user` ; les CHECK de `name` et `image` ferment le cas ou ce hook serait oublie.
+- La meme route enveloppe ne transmet a Better-Auth qu'un corps reconstruit (`name = ''`, ni `image` ni autre champ du client) ; `/update-user` n'est pas expose (404 de la liste blanche, et route desactivee dans Better-Auth) ; les CHECK de `name` et `image` ferment le cas ou cette barriere serait retiree.
 
 ### sessions
 
@@ -183,9 +183,9 @@ Table du noyau Better-Auth (verification d'adresse, reinitialisation de mot de p
 
 ### rate_limits
 
-**Limiteur de connexions de la V1 (CA-02.3), par adresse IP du client uniquement** (decision humaine D-022). C'est le limiteur integre de Better-Auth, configure en `rateLimit: { enabled: true, storage: "database", modelName: "rateLimit", customRules: { "/sign-in/email": { window: 900, max: 3 } } }` (fenetre de 15 minutes, D-042) (E-18). `enabled: true` est explicite : par defaut Better-Auth n'active son limiteur qu'en production, et CA-02.3 se teste limiteur actif. Sur Vercel, une memoire de processus n'est partagee ni entre instances ni entre deux invocations : le stockage `"memory"` ne limiterait presque rien. Champs imposes par Better-Auth.
+**Limiteur de connexions de la V1 (CA-02.3), par adresse IP du client uniquement** (decision humaine D-022). C'est le limiteur integre de Better-Auth, configure en `rateLimit: { enabled: true, storage: "database", modelName: "rateLimit", customRules: { "/sign-in/email": { window: 900, max: 3 }, "/sign-up/email": { window: 900, max: 3 } } }` (fenetre de 15 minutes, D-042) (E-18). La regle `/sign-up/email` (3 inscriptions par IP sur 15 minutes, refusees ou reussies) freine l'enumeration des comptes par l'inscription (D-051). `enabled: true` est explicite : par defaut Better-Auth n'active son limiteur qu'en production, et CA-02.3 se teste limiteur actif. Sur Vercel, une memoire de processus n'est partagee ni entre instances ni entre deux invocations : le stockage `"memory"` ne limiterait presque rien. Champs imposes par Better-Auth.
 
-**Construction de la cle** : par Better-Auth, non configurable, a partir de l'adresse IP du client et du chemin de l'endpoint (`/sign-in/email` pour les connexions). Chaque adresse a donc son propre compteur par endpoint. L'adresse est lue dans l'en-tete fourni par Vercel : Vercel **ecrase** le `X-Forwarded-For` envoye par le client (ADR-0003), d'ou la tenue de CA-02.3 « y compris quand chaque tentative porte un `X-Forwarded-For` different ».
+**Construction de la cle** : par Better-Auth, non configurable, a partir de l'adresse IP du client et du chemin de l'endpoint (`/sign-in/email` pour les connexions, `/sign-up/email` pour les inscriptions). Chaque adresse a donc son propre compteur par endpoint. L'adresse est lue dans l'en-tete fourni par Vercel : Vercel **ecrase** le `X-Forwarded-For` envoye par le client (ADR-0003), d'ou la tenue de CA-02.3 « y compris quand chaque tentative porte un `X-Forwarded-For` different ».
 
 **Ce que compte le limiteur** : toutes les requetes vers le chemin dans la fenetre, reussies ou non, pas seulement les echecs. Avec `max: 3`, la 4e requete de connexion d'une meme adresse dans la fenetre recoit `429`, quel que soit le mot de passe.
 
@@ -260,14 +260,17 @@ Rappel ADR-0001 (D-015) : `tenancy: single-user`, **pas de RLS**, `user_id` dire
 
 | Table | Donnee personnelle | Qui y accede | Filtre |
 |---|---|---|---|
-| `users` | oui | Better-Auth ; notre module de compte (lecture de `age_declared_at`, suppression de compte future) | Better-Auth : par session ou par e-mail a la connexion. Notre code : `WHERE id = <utilisateur de session>`, jamais un identifiant venu de la requete |
-| `sessions` | oui | Better-Auth seul | Par `token` du cookie ; revocation par `user_id` de la session courante |
+| `users` | oui | Better-Auth ; notre module de compte `apps/web/src/db/account.ts` (lecture de `age_declared_at`, existence d'une adresse apres un echec d'inscription, suppression de compte future) | Better-Auth : par session ou par e-mail a la connexion. Notre code : `WHERE id = <utilisateur de session>`, jamais un identifiant venu de la requete ; **exception nommee (D-070)** : `WHERE email = <e-mail normalise du corps d'inscription>`, seulement apres un refus natif `FAILED_TO_CREATE_USER`, resultat (existe ou non) jamais renvoye tel quel |
+| `sessions` | oui | Better-Auth ; purge a la connexion (D-045, `account.ts`) | Better-Auth : par `token` du cookie ; revocation par `user_id` de la session courante. **Exception nommee (D-045)** : notre purge supprime les sessions expirees depuis plus de 30 jours, `WHERE expires_at < now() - 30 jours`, sans lien avec un utilisateur, rien ne sort vers le client |
 | `accounts` | oui (hache) | Better-Auth seul | Par `user_id` ou (`provider_id`, `account_id`) |
 | `verifications` | oui (V1 : vide) | Better-Auth seul | Par `identifier` |
 | `lesson_progress` | oui | **Module unique d'acces a la progression** (ADR-0001, regle 3), qui prend l'utilisateur de session en premier parametre | `WHERE user_id = <utilisateur de session>` en lecture ; `user_id = <utilisateur de session>` dans les valeurs inserees et comme cible du conflit en ecriture. Aucune requete Drizzle directe sur cette table hors de ce module |
-| `rate_limits` | oui (adresse IP) | Better-Auth seul | Par `key` (IP + chemin) |
+| `rate_limits` | oui (adresse IP) | Better-Auth ; purge a la connexion (D-045, `account.ts`) | Better-Auth : par `key` (IP + chemin). **Exception nommee (D-045)** : notre purge supprime les lignes de plus de 24 h, `WHERE last_request < maintenant - 24 h`, sans lien avec un utilisateur, rien ne sort vers le client |
 
-Notre code applicatif **n'ecrit jamais de requete Drizzle sur les tables Better-Auth** ; il passe par l'API de Better-Auth (`auth.api.*`). Exceptions nommees : lecture de `users.age_declared_at` et suppression de compte (tranche prealable a `release`), toutes deux filtrees sur l'utilisateur de session.
+Notre code applicatif **n'ecrit jamais de requete Drizzle sur les tables Better-Auth** ; il passe par l'API de Better-Auth (`auth.api.*`). Exceptions nommees, toutes dans `apps/web/src/db/account.ts` :
+- lecture de `users.age_declared_at` et suppression de compte (tranche prealable a `release`), toutes deux filtrees sur l'utilisateur de session ;
+- **lecture d'existence par e-mail** (D-070) : avant toute authentification, `SELECT id FROM users WHERE email = <e-mail normalise par le schema du contrat>`, **seulement** apres un refus natif `FAILED_TO_CREATE_USER` d'une inscription, pour distinguer une adresse deja inscrite (course sur l'index unique, `SIGN_UP_REJECTED`) d'une panne (`INTERNAL`). Le resultat n'est jamais renvoye tel quel : le client ne recoit que l'un des deux codes du contrat, le meme qu'un `USER_ALREADY_EXISTS` natif ;
+- **purge a la connexion** (D-045) : deux `DELETE` bornes par l'anciennete, sur `rate_limits` (lignes de plus de 24 h) et `sessions` (expirees depuis plus de 30 jours), sans filtre ni lien avec un utilisateur, apres une connexion reussie. Seul le nombre de lignes supprimees est retenu (`RETURNING id`, compte puis jete) ; rien ne sort vers le client.
 
 **Consequence sur l'outillage de l'usine** : `tests/_factory/db-catalog.test.ts` exige RLS activee et forcee sur toute table des schemas applicatifs, sauf celles listees dans `TEST_RLS_EXEMPT_TABLES` avec ADR. Sous ADR-0001, **toutes** les tables ci-dessus y sont listees (`public.users,public.sessions,public.accounts,public.verifications,public.lesson_progress,public.rate_limits`), l'ADR de reference etant ADR-0001. Une table ajoutee plus tard sans entrer dans cette liste fait echouer la suite : c'est voulu, cela force a se poser la question.
 
@@ -320,6 +323,19 @@ Pas de `TRUNCATE`, pas de `REFERENCES`, pas de `TRIGGER`. Un droit manquant echo
 ## Suppression de compte (anticipee pour la tranche prealable a `release`)
 
 `DELETE FROM users WHERE id = <utilisateur de session>` supprime en cascade `sessions`, `accounts` et `lesson_progress` : aucune donnee du compte ne survit, aucune ligne orpheline, aucun `deleted_at` a filtrer (E-08). Restent hors cascade, par construction : `verifications` (a supprimer par identifiant dans la meme transaction, ou expiration) et `rate_limits` (cle IP, non rattachee a un compte, purgee apres 24 h, D-045). Pas de suppression logique : le PRD ne l'exige pas.
+
+## Ecarts constates a l'installation (tranche 001)
+
+Releves a l'installation de Better-Auth 1.7.30, drizzle-orm 0.45.4 et drizzle-kit 0.31.11 (journal `docs/03-slices/001-progress.md`). Aucun ne change le modele ci-dessus.
+
+- **Emplacement des migrations** : `apps/web/src/db/migrations/` (`out` de `drizzle.config.ts`), dans le perimetre de code de la tranche. `0000_clumsy_genesis.sql` (genere : tables, contraintes, index) puis `0001_roles-et-droits.sql` (personnalisee : role et droits).
+- **Droits dans la migration personnalisee suivante**, pas dans celle qui cree les tables : une migration generee ne se retouche pas a la main (E-16). Chaque droit reste lisible table par table dans `0001`.
+- **Creation du role compatible avec Neon** : sur Neon, le role de migration n'est pas superutilisateur, et Postgres refuse alors toute clause `SUPERUSER`, `REPLICATION` ou `BYPASSRLS` dans `ALTER ROLE`, meme negative. La migration cree le role avec tous ses attributs, reimpose `LOGIN NOCREATEDB NOCREATEROLE` a chaque passage, et ne reimpose `NOSUPERUSER NOBYPASSRLS NOREPLICATION` que si l'un d'eux est faux (un role privilegie fait alors echouer la migration, bruyamment). `NOREPLICATION` est ajoute aux attributs de l'ERD.
+- **Noms des contraintes et index** : `users_email_key`, `users_email_lowercase`, `users_email_length`, `users_name_empty`, `users_image_null`, `users_age_declared_true`, `sessions_token_key`, `sessions_user_id_idx`, `sessions_ip_address_null`, `sessions_user_agent_null`, `accounts_provider_account_key`, `accounts_user_credential_key` (partiel), `accounts_provider_credential`, `accounts_credential_password`, `verifications_identifier_idx`, `rate_limits_key_key`, `rate_limits_count_non_negative`.
+- **Points a verifier (ERD, « Tables Better-Auth »)** : l'option d'identifiant est bien `advanced.database.generateId` (lignes Better-Auth en UUIDv7, y compris `rate_limits`, test AC4) ; `usePlural: true` attend les cles `users`, `sessions`, `accounts`, `verifications`, `rateLimits` ; Better-Auth met l'e-mail en minuscules, et la route enveloppe retire aussi les espaces avant (contrat `Email`).
+- **Cle du limiteur** : `<ip>|<chemin>` (separateur `|`), par exemple `127.0.0.1|/sign-in/email`. Sans IP determinable, Better-Auth 1.7.30 utilise une cle commune `no-trusted-ip|<chemin>` : le limiteur ferme, il ne s'efface pas (ADR-0005). Le compteur est desormais mis a jour de facon atomique (`consume` par increment conditionnel) : la limite « compteur non atomique en rafale concurrente » de la section `rate_limits` ne vaut plus pour cette version.
+- **Purge du limiteur par Better-Auth** : quand une fenetre expire pour une cle, Better-Auth supprime aussi les lignes plus vieilles que la plus longue fenetre configuree (15 minutes). La purge a 24 h a la connexion (D-045) reste en place pour les cles qui ne reviennent jamais.
+- **Inscription en transaction** : adaptateur en `transaction: true` ; utilisateur et compte `credential` sont crees ensemble, et `age_declared_at` prend l'heure de debut de cette transaction.
 
 ---
 

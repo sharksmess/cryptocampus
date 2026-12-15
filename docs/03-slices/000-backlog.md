@@ -23,3 +23,13 @@ Tranches a ajouter et ordonner par l'humain avant `release` (PRD hors-perimetre,
 - **002 avant la mascotte** : le moteur de lecon et le calcul de score portent plus de risque que la mascotte ; CA-05.4 est donc couvert par 003, qui branche la mascotte sur le moteur existant. 002 n'affiche aucun emplacement factice de mascotte.
 - **L1 coupee en deux (002 et 004)** : le texte et le quiz de L1 servent a eprouver le moteur sans attendre l'element interactif, le plus couteux de la V1.
 - **005 et 006 sont independantes** l'une de l'autre ; l'humain peut inverser leur ordre.
+
+## Constats de relecture reportes (tranche 001)
+Constats MINEUR et SUGGESTION des relecteurs de la tranche 001, non traites dans la tranche (rapports dans `docs/04-runbooks/audits/*-001.md`).
+- **`DEPLOY_TARGET` declaratif** (audit m-1, relecture S-3) : la valeur `test-proxy` n'a aucun effet ; la rattacher a une condition verifiable (refus si `VERCEL` est pose) ou corriger ADR-0005 pour ne pas promettre un garde-fou.
+- **Contrat `GET /api/auth/get-session`** (contrats, ecart 2) : ajouter un schema `SessionOutput` a `docs/02-architecture/api-contracts/auth.ts` avant qu'un client le consomme.
+- **Lectures de session et purge** (relecture S-1) : `/parcours` lit la session trois fois ; la purge filtre `rate_limits.last_request` et `sessions.expires_at` sans index. Negligeable en V1, a noter dans l'ERD ou a indexer si la volumetrie grandit.
+- **Style client** (relecture S-2) : `SignOutButton.tsx` leve une erreur pour un statut non 2xx attendu ; `components/fields.ts` relit `ErrorBody` a la main au lieu du schema des contrats.
+- **`closeDb()` et singleton d'authentification** (relecture 001, 3e passage, S-A) : `closeDb()` laisse `getAuth()` sur un pool ferme ; reserver l'appel a la fin d'un fichier de test (commentaire) ou remettre aussi l'instance d'auth a zero.
+- **Appel de `signUpRefusalCode` par la route** (relecture 001, 3e passage, S-C) : seule la regle de traduction est testee, pas son appel ; a couvrir si une panne de base devient simulable de bout en bout (D-070).
+- **Commentaire de `restoreServerEnv`** (relecture 001, 3e passage, S-D) : preciser « restaure les variables serveur posees ».

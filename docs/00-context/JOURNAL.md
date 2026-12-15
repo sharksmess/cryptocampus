@@ -6,3 +6,4 @@ Historique du projet, **une entree par etape franchie** (tranche livree, adoptio
 |---|---|---|---|---|
 | 01 | 2026-12-14 | [PRD de la V1](journal/01-prd.md) | PRD approuve (D-014) | PR `docs/cadrage` |
 | 02 | 2026-12-14 | [Architecture de la V1](journal/02-architecture.md) | Approuvee (D-046), socle gele | PR `docs/cadrage`, PR `docs/gate-architecture` |
+| 03 | 2026-12-14 au 2026-12-15 | [Tranche 001 compte-mise-en-ligne](journal/03-tranche-001-compte-mise-en-ligne.md) | Compte, connexion, deconnexion, garde ; mise en ligne preparee ; trois relecteurs PASS | `docs/04-runbooks/evidence/001.md`, PR `slice/001-compte-mise-en-ligne` |
