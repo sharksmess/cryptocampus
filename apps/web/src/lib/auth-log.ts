@@ -1,6 +1,6 @@
 /**
- * Journal de Better-Auth (relecture 001, A-1 ; D-067). Better-Auth passe a son journal des
- * erreurs brutes : une violation d'unicite Postgres y porte l'e-mail (`Key (email)=(...)`) et
+ * Journal de Better-Auth (D-070 ; relecture 001, A-1, traitee par D-067). Better-Auth passe
+ * a son journal des erreurs brutes : une violation d'unicite Postgres y porte l'e-mail (`Key (email)=(...)`) et
  * les parametres de la requete. Cette fonction n'ecrit que le niveau, le message (adresses
  * e-mail masquees) et le nom (et code SQLSTATE) de chaque erreur, jamais son contenu.
  */

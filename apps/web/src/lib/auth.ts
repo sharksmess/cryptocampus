@@ -11,7 +11,7 @@
  *    requete dans un compteur commun (`no-trusted-ip|<chemin>`) : le limiteur ferme (AC6) ;
  *  - ni IP ni navigateur dans `sessions` (D-043) ;
  *  - session fixe de 7 jours, jamais prolongee (D-066) ;
- *  - journal sans donnee personnelle (`auth-log.ts`, D-067) ;
+ *  - journal sans donnee personnelle (`auth-log.ts`, D-070) ;
  *  - cookies toujours `Secure` (contrat 001, notes d'implementation) ;
  *  - routes hors V1 desactivees (`disabledPaths`), en plus de la liste blanche de la route
  *    `/api/auth/[...all]` (journal 001, Decisions).
@@ -111,7 +111,7 @@ function createAuth() {
     },
     disabledPaths: [...DISABLED_AUTH_PATHS],
     telemetry: { enabled: false },
-    // Niveau warn, et jamais l'erreur brute : elle porterait l'e-mail (D-059, D-067).
+    // Niveau warn, et jamais l'erreur brute : elle porterait l'e-mail (D-059, D-070).
     logger: { level: "warn", log: writeAuthLog },
   });
 }

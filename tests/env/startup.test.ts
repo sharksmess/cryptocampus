@@ -1,5 +1,5 @@
-// AC13 (relecture 001, A-4 ; D-067) : preuve directe que Next refuse de charger sa
-// configuration avec un environnement invalide. `next typegen` charge `next.config.ts`
+// AC13 (D-071 ; relecture 001, A-4, traitee par D-067) : preuve directe que Next refuse de
+// charger sa configuration avec un environnement invalide. `next typegen` charge `next.config.ts`
 // comme `next build` et `next start` (meme appel a `loadServerEnv`), sans construire.
 //
 // Environnement du processus enfant : uniquement les variables du systeme utiles a node et
