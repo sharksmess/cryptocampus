@@ -3,10 +3,11 @@
 Tenu par l'implementeur apres **chaque commit**. C'est ce fichier, pas la conversation, qui permet de reprendre apres une interruption.
 
 ## Etat
-- Statut : implementation et correctifs de cloture faits (audit M-1, m-2 ; relecture A-1 a A-4 ; documentation de `contract-guardian`) ; suite complete et controles verts ; pret pour la seconde passe des relecteurs puis la cloture.
+- Statut : implementation, correctifs de cloture et correctifs du second passage des relecteurs faits (D-073 : N-1, N-2, S-1 a S-6, commentaire de contrat de `/sign-out`) ; seconde passe des relecteurs : AUDIT, CONTRACTS, REVIEW en PASS ; suite complete et controles verts.
 - Branche : slice/001-compte-mise-en-ligne
-- Dernier commit de code : `7b4be9e` (puis le commit de ce journal)
-- Prochaine etape : orchestrateur — registre (decisions nouvelles du rapport), seconde passe des relecteurs, `bash scripts/close-slice.sh`. Geste humain avant fusion : etapes 1 a 6 du runbook, dont l'Ignored Build Step de Vercel (D-064).
+- Dernier commit de code ou de test : `52da26d` (references au registre) ; dernier commit de documentation : `b1cee7e`, puis le commit de ce journal.
+- Logs de reference : `.logs/check-5.log` (`pnpm run check` vert) ; `.logs/test-full-5.log` (`pnpm test` vert : Vitest 20 fichiers, 163/163 ; Playwright 21/21).
+- Prochaine etape : cloture par l'orchestrateur (`bash scripts/close-slice.sh`, puis `bash scripts/ship-slice.sh`). Geste humain avant fusion : etapes 1 a 6 du runbook, dont l'Ignored Build Step de Vercel (D-064).
 
 ## Attendus des tests pour l'implementation (rapport de `test-writer`)
 - Modules : `apps/web/src/lib/uuidv7.ts` (`uuidv7(): string`) ; `apps/web/src/lib/env.ts` (`ServerEnv`, `ServerEnvResult`, `parseServerEnv(source)`, `loadServerEnv(source?)` qui leve une `Error` nommant la variable, jamais sa valeur ; `DEPLOY_TARGET` dans `vercel` | `test-proxy`, `vercel` exige `VERCEL=1`).
@@ -27,7 +28,7 @@ Tenu par l'implementeur apres **chaque commit**. C'est ce fichier, pas la conver
 - [x] Mise en ligne : `c681c97` (`scripts/db-migrate-prod.ps1`, `docs/04-runbooks/mise-en-ligne.md`)
 - [x] Correctifs de cloture : M-1 previsualisations `152fd47` ; m-2 type de contenu et origine `425cb35` ; A-2 session fixe `aab923b` ; A-1 journal et refus d'inscription `74eb58a` ; A-4 preuves AC13 et AC10 `e7a9ab6` ; documentation `7b4be9e`
 - [x] Correctifs du second passage (D-073) : N-2 traduction des refus et journal `3295bf4` ; N-1 exceptions d'isolation de l'ERD `4501447` ; S-3 et commentaire de contrat de `/sign-out` `69926a4` ; S-1 references au registre et S-6 mise en forme `52da26d` ; S-2 ADR-0005, S-5 et S-4 dans le commit du journal qui suit
-- [x] Suite complete verte + `pnpm run check` : check vert (`.logs/check-3.log`) ; `pnpm test` vert : Vitest 18 fichiers, 154/154, Playwright 21/21 (`.logs/test-full-3.log`). Passe precedente : 136/136 et 20/20 (`.logs/test-full-2.log`). Build de CI (`ci/build.env`) et `pnpm audit` : `.logs/ci-build.log`, `.logs/audit.log` (non rejoues, aucune dependance changee).
+- [x] Suite complete verte + `pnpm run check` : check vert (`.logs/check-5.log`) ; `pnpm test` vert : Vitest 20 fichiers, 163/163, Playwright 21/21 (`.logs/test-full-5.log`, apres les correctifs du second passage). Passes precedentes : 154/154 et 21/21 (`.logs/test-full-4.log`, reference de D-072) ; 136/136 et 20/20 (`.logs/test-full-2.log`). Build de CI (`ci/build.env`) et `pnpm audit` : `.logs/ci-build.log`, `.logs/audit.log` (non rejoues, aucune dependance changee).
 
 ## Blocages
 Aucun. Le blocage des tests AC3/AC6 est leve par b66e563 (D-062).
