@@ -26,7 +26,7 @@ Tenu par l'implementeur apres **chaque commit**. C'est ce fichier, pas la conver
 - [x] UI : `f898db6` (quatre pages, formulaires, avertissement)
 - [x] Mise en ligne : `c681c97` (`scripts/db-migrate-prod.ps1`, `docs/04-runbooks/mise-en-ligne.md`)
 - [x] Correctifs de cloture : M-1 previsualisations `152fd47` ; m-2 type de contenu et origine `425cb35` ; A-2 session fixe `aab923b` ; A-1 journal et refus d'inscription `74eb58a` ; A-4 preuves AC13 et AC10 `e7a9ab6` ; documentation `7b4be9e`
-- [ ] Correctifs du second passage (D-073) : N-2 traduction des refus et journal `3295bf4`
+- [ ] Correctifs du second passage (D-073) : N-2 traduction des refus et journal `3295bf4` ; N-1 exceptions d'isolation de l'ERD `4501447`
 - [x] Suite complete verte + `pnpm run check` : check vert (`.logs/check-3.log`) ; `pnpm test` vert : Vitest 18 fichiers, 154/154, Playwright 21/21 (`.logs/test-full-3.log`). Passe precedente : 136/136 et 20/20 (`.logs/test-full-2.log`). Build de CI (`ci/build.env`) et `pnpm audit` : `.logs/ci-build.log`, `.logs/audit.log` (non rejoues, aucune dependance changee).
 
 ## Blocages

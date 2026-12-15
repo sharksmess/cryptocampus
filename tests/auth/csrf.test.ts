@@ -1,8 +1,11 @@
 // Audit 001, m-2 (D-065) : inscription et connexion refusees depuis une autre origine, et tout
-// corps qui n'est pas declare en JSON refuse par la route enveloppe, avant le limiteur.
+// corps qui n'est pas declare en JSON refuse par la route enveloppe, avant le limiteur ; ce refus vaut
+// aussi pour `/sign-out` (D-069), qui laisse alors la session ouverte.
 import http from "node:http";
 import { afterAll, describe, expect, it } from "vitest";
-import { describeResponse, expectErrorBody, expectStatus, post, signUp, signUpBody, type ApiResponse } from "../support/api";
+import {
+  describeResponse, expectErrorBody, expectStatus, getSession, post, sessionUserOf, signOut, signUp, signUpBody, type ApiResponse,
+} from "../support/api";
 import { closeAdminPool, count, resetRateLimits, userIdOf } from "../support/db";
 import { proxyBaseUrl } from "../support/env";
 import { newIdentity } from "../support/identity";
@@ -135,5 +138,25 @@ describe("D-065 — type de contenu", () => {
     const res = await post("/api/auth/sign-up/email", signUpBody(who), { headers: { "content-type": "application/json; charset=utf-8" } });
     expectStatus(res, 200);
     expect(await usersCount(who.email)).toBe(1);
+  });
+});
+
+describe("D-069 — type de contenu sur /sign-out", () => {
+  const validSessions = (token: string) =>
+    count("SELECT count(*)::int AS n FROM sessions WHERE token = $1 AND expires_at > now()", [token]);
+
+  it("D-069 — deconnexion en text/plain avec une session ouverte : 400 INVALID_INPUT, session toujours valide en base", async () => {
+    const session = await signUp(newIdentity("csrf-texte-deconnexion"));
+    expect(await validSessions(session.token)).toBe(1);
+
+    const res = await signOut(session.cookie, { headers: { "content-type": "text/plain;charset=UTF-8" }, rawBody: "{}" });
+    expectErrorBody(res, "INVALID_INPUT");
+    expect(res.setCookies, describeResponse(res)).toEqual([]);
+    expect(await validSessions(session.token), "la session ne doit pas etre fermee").toBe(1);
+    expect(sessionUserOf(await getSession(session.cookie))?.email).toBe(session.user.email);
+
+    // Temoin : le meme cookie, en JSON, ferme bien la session.
+    expectStatus(await signOut(session.cookie), 200);
+    expect(await validSessions(session.token)).toBe(0);
   });
 });

@@ -79,6 +79,9 @@ export const SignInOutput = z.object({ user: PublicUser });
  * POST /api/auth/sign-out
  * Idempotence : oui (sans session, renvoie 200 sans effet).
  * Effet : invalide la session en base ; l'ancien cookie ne donne plus acces (CA-02.4).
+ * Erreurs :
+ *  - 400 INVALID_INPUT : corps non JSON (type de contenu autre que `application/json`, D-069) ;
+ *    la session reste ouverte.
  */
 export const SignOutOutput = z.object({ success: z.literal(true) });
 
