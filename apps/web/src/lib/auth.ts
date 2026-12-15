@@ -10,6 +10,7 @@
  *    et 3 inscriptions par 15 minutes (D-022, D-042, D-051) ; sans IP, Better-Auth 1.7 range la
  *    requete dans un compteur commun (`no-trusted-ip|<chemin>`) : le limiteur ferme (AC6) ;
  *  - ni IP ni navigateur dans `sessions` (D-043) ;
+ *  - session fixe de 7 jours, jamais prolongee (D-066) ;
  *  - cookies toujours `Secure` (contrat 001, notes d'implementation) ;
  *  - routes hors V1 desactivees (`disabledPaths`), en plus de la liste blanche de la route
  *    `/api/auth/[...all]` (journal 001, Decisions).
@@ -25,6 +26,8 @@ import { uuidv7 } from "./uuidv7";
 export const RATE_LIMIT_WINDOW_SECONDS = 15 * 60;
 /** Tentatives par IP et par fenetre, connexion comme inscription (D-022, D-051). */
 export const RATE_LIMIT_MAX = 3;
+/** Duree de session fixe : 7 jours a compter de la connexion, sans prolongation (D-066). */
+export const SESSION_DURATION_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * Chemins Better-Auth 1.7.30 exposes par defaut et inutiles en V1 (aucun e-mail, aucun
@@ -73,6 +76,10 @@ function createAuth() {
       maxPasswordLength: 128,
       requireEmailVerification: false,
       autoSignIn: true,
+    },
+    session: {
+      expiresIn: SESSION_DURATION_SECONDS,
+      disableSessionRefresh: true,
     },
     user: {
       additionalFields: {
