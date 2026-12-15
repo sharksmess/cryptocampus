@@ -4,7 +4,7 @@ Procedure de la premiere mise en ligne (ADR-0003, ADR-0005, D-052). Tous les ges
 
 ## Ordre
 1. Avant la fusion : migrations de production sur Neon (etape 1), mot de passe du role applicatif (etape 2), verification du role (etape 3).
-2. Avant la fusion : projet Vercel relie au depot, variables, protection d'acces (etapes 4 a 6).
+2. Avant la fusion : projet Vercel relie au depot, previsualisations desactivees, variables, protection d'acces (etapes 4 a 6).
 3. Apres la fusion par l'humain : Vercel deploie `main` ; verifications en ligne (etape 7), consignees dans la fiche de preuves (section « Complements ») par une branche `docs/`.
 
 ## 1. Migrations de production (D-052)
@@ -37,9 +37,14 @@ Attendu : une ligne ; `rolsuper`, `rolbypassrls`, `rolcreatedb`, `rolcreaterole`
 1. Vercel > **Add New** > **Project** > importer le depot GitHub `cryptocampus`.
 2. **Root Directory** : `apps/web`. Framework : Next.js (detecte). Ne pas lancer le premier deploiement avant l'etape 5.
 3. La region des fonctions est fixee par `apps/web/vercel.json` (`fra1`).
+4. **Previsualisations desactivees (D-064, audit 001 M-1).** Une previsualisation construit et execute le code de toute branche poussee, avant toute fusion : elle ne doit jamais recevoir la base ni le secret de production. Deux barrieres :
+   - dans le depot : `apps/web/vercel.json` porte `git.deploymentEnabled` = `{ "**": false, "main": true }` : seule `main` declenche un deploiement (documentation Vercel « Git Configuration », `git.deploymentEnabled` : une branche qui correspond a plusieurs regles est deployee si l'une d'elles vaut `true`) ;
+   - geste humain, dans Vercel : Project > **Settings** > **Build and Deployment** > **Ignored Build Step** : choisir **Only build production** (aucune valeur a saisir), puis enregistrer.
+
+   Verification : apres le premier `git push` d'une branche autre que `main`, Vercel > Project > **Deployments** ne montre aucun deploiement de cette branche, ou seulement un deploiement `CANCELED`. Tout ecart : arret avant toute saisie de variable.
 
 ## 5. Variables d'environnement (Vercel > Project > Settings > Environment Variables)
-Pour les environnements **Production** et **Preview** :
+Pour l'environnement **Production** seulement : a la saisie de chaque variable, decocher **Preview** et **Development** (D-064). Aucune variable n'est definie pour les previsualisations, qui ne sont pas construites (etape 4).
 
 | Nom | Valeur : ou la trouver |
 |---|---|
@@ -48,7 +53,7 @@ Pour les environnements **Production** et **Preview** :
 | `BETTER_AUTH_URL` | adresse du domaine de production, `https://<projet>.vercel.app` (Vercel > Project > Domains) |
 | `DEPLOY_TARGET` | `vercel` (accepte uniquement si Vercel pose `VERCEL=1`, ce qu'il fait au build et a l'execution) |
 
-Le build et le demarrage refusent un environnement incomplet ou invalide ; le message nomme la variable, jamais sa valeur (AC13). Limite connue : les deploiements de previsualisation ont une autre adresse que `BETTER_AUTH_URL` ; la connexion n'y fonctionne pas (controle d'origine de Better-Auth). Le parcours se verifie sur le domaine de production.
+Le build et le demarrage refusent un environnement incomplet ou invalide ; le message nomme la variable, jamais sa valeur (AC13). Le parcours se verifie sur le domaine de production (previsualisations desactivees, D-064).
 
 ## 6. Acces prive
 Vercel > Project > **Settings** > **Deployment Protection** > **Vercel Authentication** : activer, perimetre **All Deployments** (Standard Protection ne protege pas le domaine de production). Disponible sur l'offre Hobby d'apres la documentation Vercel (mise a jour du 2026-09-15).
