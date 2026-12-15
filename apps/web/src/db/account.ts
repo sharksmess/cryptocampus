@@ -2,6 +2,8 @@
  * Seuls acces directs de notre code aux tables Better-Auth (ERD « Isolation », exceptions nommees) :
  *  - lecture de `users.age_declared_at`, filtree sur l'utilisateur que Better-Auth vient
  *    d'authentifier cote serveur (jamais un identifiant venu de la requete) ;
+ *  - existence d'une adresse, relue seulement apres un echec de creation de compte pour
+ *    distinguer « deja inscrite » d'une panne (D-067) ; le resultat ne sort jamais tel quel ;
  *  - purge a la connexion (D-045) : deux DELETE bornes, sans lien avec un utilisateur.
  */
 import { eq, lt, sql } from "drizzle-orm";
@@ -22,6 +24,12 @@ export async function ageDeclaredAtOf(sessionUserId: string): Promise<Date | nul
     .where(eq(users.id, sessionUserId))
     .limit(1);
   return rows[0]?.ageDeclaredAt ?? null;
+}
+
+/** Adresse deja inscrite ? `email` est deja normalise par le contrat (`Email`). */
+export async function emailIsRegistered(email: string): Promise<boolean> {
+  const rows = await getDb().select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+  return rows.length > 0;
 }
 
 export interface PurgeResult {

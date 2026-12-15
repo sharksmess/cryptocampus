@@ -14,7 +14,7 @@
 import { z } from "zod";
 import { type PublicUser, SignInInput, SignUpInput } from "@contracts/auth";
 import { type ErrorBody, type ErrorCode, errorStatus } from "@contracts/common";
-import { ageDeclaredAtOf, purgeOnSignIn } from "../db/account";
+import { ageDeclaredAtOf, emailIsRegistered, purgeOnSignIn } from "../db/account";
 import { getAuth } from "./auth";
 
 const AUTH_BASE_PATH = "/api/auth";
@@ -91,12 +91,23 @@ async function publicUserResponse(native: Response): Promise<Response> {
   return withCookiesOf(native, Response.json({ user }, { status: 200 }));
 }
 
-/** Codes Better-Auth d'une inscription refusee parce que l'adresse existe (ou vient d'etre prise). */
-const SIGN_UP_EXISTING_CODES = new Set([
-  "USER_ALREADY_EXISTS",
-  "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
-  "FAILED_TO_CREATE_USER",
-]);
+/** Codes Better-Auth d'une inscription refusee parce que l'adresse est deja inscrite. */
+const SIGN_UP_EXISTING_CODES = new Set(["USER_ALREADY_EXISTS", "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"]);
+
+/**
+ * Refus d'inscription (D-067) : `SIGN_UP_REJECTED` seulement si l'adresse existe. Better-Auth
+ * renvoie `FAILED_TO_CREATE_USER` pour toute erreur de creation (course sur l'index unique, mais
+ * aussi panne de base) : l'existence est alors relue en base ; sinon `INTERNAL`.
+ */
+async function signUpRefusal(native: Response, email: string): Promise<Response> {
+  const code = await nativeErrorCode(native);
+  if (code !== undefined && SIGN_UP_EXISTING_CODES.has(code)) return errorResponse("SIGN_UP_REJECTED");
+  if (code === "FAILED_TO_CREATE_USER") {
+    return (await emailIsRegistered(email)) ? errorResponse("SIGN_UP_REJECTED") : errorResponse("INTERNAL");
+  }
+  if (native.status === 422) return errorResponse("INTERNAL");
+  return errorResponse("INVALID_INPUT");
+}
 
 async function signUp(request: Request): Promise<Response> {
   const read = await readJson(request);
@@ -109,9 +120,7 @@ async function signUp(request: Request): Promise<Response> {
   if (native.ok) return publicUserResponse(native);
   if (native.status === 429) return errorResponse("RATE_LIMITED");
   if (native.status >= 500) return errorResponse("INTERNAL");
-  const code = await nativeErrorCode(native);
-  if (native.status === 422 || (code !== undefined && SIGN_UP_EXISTING_CODES.has(code))) return errorResponse("SIGN_UP_REJECTED");
-  return errorResponse("INVALID_INPUT");
+  return signUpRefusal(native, email);
 }
 
 async function signIn(request: Request): Promise<Response> {
