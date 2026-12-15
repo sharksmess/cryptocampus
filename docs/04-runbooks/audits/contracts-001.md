@@ -41,3 +41,46 @@ Aucune rupture. Premiere tranche : aucun contrat deploye avant elle. Le critere 
 Aucune rupture : pas d'ADR de migration requis. Les points 1 et 2 ci-dessus sont a reporter dans `auth.ts` et l'ERD (documentation) avant ou pendant la tranche suivante.
 
 CONTRACTS: PASS
+
+## 2026-12-15 — second passage, rapport de `contract-guardian` (tel quel)
+
+Rapport contract-guardian, second passage, tranche 001 (`slice/001-compte-mise-en-ligne`). Lecture seule, `pnpm test` non lance. Resultats pris tels que transmis : Vitest 154/154, Playwright 21/21.
+
+## Ecarts du premier passage
+1. **429 `RATE_LIMITED` sur `/sign-up/email` : resolu.** `docs/02-architecture/api-contracts/auth.ts:38-39` le declare maintenant, et `common.ts` mentionne les inscriptions (D-051) dans le commentaire de `RATE_LIMITED`.
+2. **ERD obsolete : resolu.**
+   - L'ERD decrit la route enveloppe (D-056) a la place du `hooks.before`.
+   - Il liste la regle `/sign-up/email` du limiteur (3 par 15 minutes) et la cle `/sign-up/email`.
+   - La mention de la regle d'inscription dans E-18 n'est pas visible dans le diff : je ne l'ai pas verifiee.
+3. **`GET /get-session` sans schema Zod partage : toujours ouvert.** Ce n'est pas une rupture. Le schema reste a ajouter dans une tranche ulterieure.
+
+## Verification des changements demandes
+- **Aucun schema modifie.** `git diff 6b1e84f..HEAD` sur `api-contracts/` ne montre que des commentaires : +2 lignes dans `auth.ts` (le 429) et 1 ligne dans `common.ts`. Les valeurs de `ErrorCode` et de `errorStatus`, ainsi que `SignUpInput`, `SignInInput`, `PublicUser` et `SignOutOutput`, sont intacts.
+- **Refus du corps non JSON** (`apps/web/src/lib/auth-route.ts:177-181` et l'appel autour de la ligne 196, D-065 et D-069).
+  - Tout POST de la liste blanche dont le media type n'est pas `application/json` recoit 400 `INVALID_INPUT`, avant Better-Auth et avant le limiteur. Le parametre `charset` est tolere.
+  - Pour `/sign-up/email` et `/sign-in/email`, c'est un cas du 400 `INVALID_INPUT` (corps hors schema) deja declare. Pas de rupture.
+- **`/sign-out` : nouvel ecart, additif et sans rupture.**
+  - Le contrat (`auth.ts:78-83`) declare « Idempotence : oui (sans session, renvoie 200 sans effet) » et ne prevoit aucune erreur 400. Il est donc muet sur le cas ou le corps n'est pas JSON.
+  - Le code renvoie desormais 400 `INVALID_INPUT` pour un POST sans `content-type: application/json`, avec ou sans session. C'est un nouveau cas d'erreur sur une route existante, pas une suppression : le code et le schema de sortie du chemin nominal ne changent pas.
+  - Le seul client connu, `apps/web/src/components/SignOutButton.tsx:16-21`, envoie `content-type: application/json` et `body: "{}"`. Il n'est pas affecte. Je n'ai trouve aucun autre appelant dans `apps/`.
+  - Aucune integration tierce ni client mobile n'existe : premiere tranche, rien de deploye avant. Aucune compatibilite a prevoir.
+  - Recommandation : ajouter dans le commentaire de `SignOut` (`auth.ts`) la ligne « 400 INVALID_INPUT : corps non JSON ». C'est de la documentation.
+  - Couverture : `tests/auth/csrf.test.ts:104-135` couvre le text/plain, le form-urlencoded et le `application/json; charset`. Ma recherche sur `sign-out` dans ce fichier ne renvoie rien, donc le 400 sur `/sign-out` n'a pas de test dedie. `sign-out.test.ts` couvre l'idempotence. Si D-069 doit etre prouve pour sign-out, c'est un manque de test, pas de contrat.
+- **`SIGN_UP_REJECTED` restreint** (`auth-route.ts:94-110`, `db/account.ts`, D-070).
+  - Les codes natifs `USER_ALREADY_EXISTS` donnent toujours 400 `SIGN_UP_REJECTED`.
+  - `FAILED_TO_CREATE_USER` donne `SIGN_UP_REJECTED` si l'adresse existe en base, sinon 500 `INTERNAL`.
+  - Un 422 natif donne desormais 500 `INTERNAL`. Avant, il donnait `SIGN_UP_REJECTED`.
+  - Le contrat declare `SIGN_UP_REJECTED` uniquement pour « e-mail deja inscrit » (`auth.ts:36-37`) : le code s'y conforme mieux qu'avant. Le 500 `INTERNAL` est dans le contrat de `ErrorCode`. Pas de rupture.
+  - `emailIsRegistered` relit seulement l'existence et n'expose rien tel quel.
+  - Limite documentee en D-070 : le cas de panne sans adresse en base n'a pas de test.
+- **Session fixe de 7 jours** (`auth.ts` : `expiresIn` 7 jours et `disableSessionRefresh`, avec `session.ts` en `disableRefresh`, D-066).
+  - Aucun contrat d'API ni colonne n'est touche. Le grep `7 jours|expiresIn` ne trouve rien dans `docs/02-architecture`, donc l'ERD et l'API ne fixent pas de duree.
+  - L'ADR-0005 point 4 est cite par D-066 et par D-057, remplacee. Je n'ai pas relu son texte : si la duree y est ecrite avec la prolongation, l'alignement est a verifier cote documentation.
+  - L'ERD ne fixe pas de duree, il n'y a donc pas de rupture d'ERD.
+- **Journal Better-Auth** (`auth-log.ts`, D-067 et D-070). Interne : aucune forme de reponse ni evenement consomme n'est touche.
+- **ERD et schema de base.** `git diff` sur `apps/web/src/db` : seul `account.ts` change (une lecture ajoutee). Aucune migration, aucune colonne touchee.
+
+## Conclusion
+Aucune rupture. Les ecarts du premier passage sont resolus, sauf l'absence de schema pour `get-session` (non cassant). Un nouvel ecart additif : le 400 `INVALID_INPUT` sur `/sign-out` pour un corps non JSON, absent du commentaire de contrat. Documentation recommandee, sans ADR de migration.
+
+CONTRACTS: PASS

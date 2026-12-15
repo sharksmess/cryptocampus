@@ -112,3 +112,139 @@ Je n'ai pas lancé `pnpm test`, comme demandé. J'ai lu le contrat, le journal, 
 - **Manquant** : un journal de tranche à jour (A-3), et une preuve de bout en bout du refus de démarrer (AC13) et de l'annonce des erreurs d'inscription (AC10) (A-4).
 
 REVIEW: PASS
+
+## 2026-12-15 — second passage, rapport de `code-reviewer` (tel quel)
+
+# Relecture de code, tranche 001 : second passage
+
+**Périmètre lu** :
+- le diff `6b1e84f..HEAD` (8 commits, 20 fichiers) ;
+- le registre D-057 à D-072, le journal `001-progress.md`, la section du backlog « Constats de relecture reportés » ;
+- l'ERD (sections `users` et « Isolation »), ADR-0001 et ADR-0005 ;
+- `SignUpForm.tsx` et `SignOutButton.tsx` ;
+- le code installé de Better-Auth 1.7.30 (`api/routes/sign-up.mjs`, `api/routes/session.mjs`, `@better-auth/core/env/logger.mjs`) et `next/dist/cli/next-typegen.js`.
+
+Je n'ai pas lancé `pnpm test` et n'ai écrit aucun fichier. J'ai vérifié les résultats annoncés dans `.logs/test-full-4.log` : 18 fichiers, 154/154 tests, puis 21/21 en Playwright.
+
+## Statut des constats du premier passage
+
+**A-1 (e-mail dans les journaux, panne présentée comme « déjà inscrit ») : résolu sur le fond, avec un reste non prouvé (N-2).**
+- Le journal est sûr. `logger.mjs` appelle bien `options.log(level, message, ...args)` après le filtre de niveau. `sign-up.mjs:237` journalise « Failed to create user » sans condition, ce qui confirme le constat initial.
+- `writeAuthLog` (`auth-log.ts:53-65`) n'écrit que le nom de l'erreur et son SQLSTATE, jamais `detail`, `parameters` ni le message de l'erreur. Les adresses dans le message sont masquées.
+- La traduction des codes est correcte (`auth-route.ts:102-110`) :
+  - `USER_ALREADY_EXISTS*` → `SIGN_UP_REJECTED` ;
+  - `FAILED_TO_CREATE_USER` → relecture en base ;
+  - tout autre 422 → `INTERNAL`.
+- La relecture se fait après l'échec de l'index unique. L'insertion perdante attend la validation de la transaction gagnante, donc la ligne gagnante est visible au moment de la relecture : pas de course.
+- La casse est cohérente : l'e-mail est mis en minuscules par `Email`, comme le fait Better-Auth (`sign-up.mjs:158`).
+- Une panne pendant la relecture lève une exception, rattrapée par `handleAuthRequest` en `INTERNAL`.
+
+**A-2 (durée de session) : résolu.**
+- `disableSessionRefresh: true` est posé dans `auth.ts:82-85`, et `query: { disableRefresh: true }` dans `session.ts:8`. J'ai vérifié les deux options dans `session.mjs:172` et `:183`.
+- Le test `session-duration.test.ts:515-532` est discriminant. Avec `expires_at = now+5j`, Better-Auth prolongerait la session (`expiresAt - 7j + 1j <= now`). Si l'option globale est retirée, `get-session` réémet le cookie et le test échoue.
+- L'option de `session.ts` est redondante avec l'option globale. Ce n'est pas un défaut.
+
+**A-3 (journal périmé) : résolu, avec de petits restes (S-4).**
+
+**A-4 (preuves d'AC13 et d'AC10) : résolu.**
+- AC13 :
+  - `startup.test.ts` lance réellement Next dans un environnement réduit, sans les secrets de test ;
+  - le témoin à 32 caractères écarte un échec sans rapport avec l'environnement, par exemple une commande introuvable.
+- AC10 :
+  - le formulaire est en `noValidate` (`SignUpForm.tsx:44`), donc le test passe bien par le serveur et le code `INVALID_INPUT` avec ses champs ;
+  - l'ordre de la liste (`ageConfirmed`, `password`) correspond au tri de `fieldsOf`.
+
+**S-1, S-2, S-3** : reportés au backlog (`000-backlog.md:29-32`). C'est conforme à D-067.
+
+**S-4** : résolu par D-064 et D-068. Le runbook (étapes 4 et 5) et `vercel.json` sont cohérents, et l'ensemble est figé par `tests/deploy/previsualisations.test.ts`.
+
+**Nouveaux tests** :
+- `csrf.test.ts` est solide :
+  - une implémentation sans contrôle d'origine ferait échouer les tests d'origine, puisque l'inscription réussirait ;
+  - le passage par `node:http` pour `Sec-Fetch-*` est justifié et documenté ;
+  - « limiteur intact » est prouvé par un comptage en base.
+- `SignOutButton.tsx` envoie bien `application/json` : aucune régression de la déconnexion.
+
+**Passe parallèle (D-072)** : je n'ai trouvé aucun reste incohérent dans le code ni dans les tests. Les fichiers repris se tiennent : imports, signatures et références croisées sont justes. Les seuls écarts sont documentaires (N-1, S-1, S-4).
+
+## Constats
+
+### A CORRIGER
+
+**N-1. L'ERD contredit le nouvel accès par e-mail à `users`, alors que le code affirme que l'ERD le nomme.**
+- **Emplacement** :
+  - `apps/web/src/db/account.ts:2-11` et `:30-33` (`emailIsRegistered`) ;
+  - `docs/02-architecture/ERD.md:264` (ligne `users` : « Notre code : `WHERE id = <utilisateur de session>`, jamais un identifiant venu de la requete ») ;
+  - `docs/02-architecture/ERD.md:270` (« Exceptions nommees : lecture de `users.age_declared_at` et suppression de compte »).
+- **Constat** :
+  - `emailIsRegistered` interroge `users` avec un e-mail venu du corps de la requête. C'est par nature un accès avant authentification, sans utilisateur de session.
+  - L'en-tête du module renvoie à « ERD « Isolation », exceptions nommees », mais l'ERD ne cite ni cet accès ni la purge (deux DELETE sur `sessions` et `rate_limits`, tables marquées « Better-Auth seul »).
+  - Le commit `7b4be9e` (« ERD aligne sur le code ») n'a pas touché cette section.
+- **Conséquences** :
+  - Un auditeur qui lit ADR-0001 (règle 2) puis l'ERD conclut que notre code n'interroge `users` que par l'utilisateur de session : c'est faux.
+  - D-070 décrit le comportement, mais pas comme une exception à la règle d'isolation de `CLAUDE.md`. Le prochain relecteur relèvera la même divergence.
+- **Direction** : à faire dans la tranche, coût de quelques lignes.
+  - Ajouter les deux exceptions à `ERD.md:270` et à la colonne « Filtre » des lignes `users`, `sessions` et `rate_limits` :
+    - la lecture d'existence par e-mail normalisé, seulement après `FAILED_TO_CREATE_USER`, résultat jamais renvoyé tel quel ;
+    - la purge D-045.
+  - Référencer D-070 et D-045.
+
+**N-2. Deux parties du correctif A-1 ne sont prouvées par aucun test.**
+- **Emplacement** : `apps/web/src/lib/auth-route.ts:105-108`, `apps/web/src/lib/auth.ts:115` (`log: writeAuthLog`), `tests/auth/auth-log.test.ts`.
+- **Constat** :
+  - **Branche `INTERNAL`** : ni « `FAILED_TO_CREATE_USER` sans adresse en base » ni « autre 422 » n'est testé. Remettre l'ancien comportement (tout 422 → `SIGN_UP_REJECTED`) laisse toute la suite verte.
+    - D-070 justifie ce trou par une « panne non simulable proprement ». C'est vrai pour une panne réelle, pas pour la règle de traduction : une réponse native fabriquée (422, `{ code: "FAILED_TO_CREATE_USER" }`) et une adresse neuve suffisent, en test unitaire contre la base de test.
+    - La branche `SIGN_UP_REJECTED` après relecture n'est couverte que si la course d'AC3 aboutit à `FAILED_TO_CREATE_USER` plutôt qu'à `USER_ALREADY_EXISTS*` : la couverture est aléatoire.
+  - **Branchement du journal** : `auth-log.test.ts` teste la fonction, pas son branchement. Retirer `log: writeAuthLog` de `auth.ts` laisse la suite verte et ramène exactement le défaut d'A-1.
+- **Conséquence** : la protection des données personnelles dans les journaux et la distinction panne / compte existant reposent sur deux lignes qu'aucun test ne retient.
+- **Direction** :
+  - Extraire ou exporter la traduction des refus d'inscription et la tester sur des réponses fabriquées : les trois cas plus « 422 autre ».
+  - Ajouter une assertion que l'instance Better-Auth est configurée avec `writeAuthLog`, par exemple en lisant ses options.
+  - Si l'implémenteur y renonce, corriger la justification de D-070 : la limite porte sur la panne réelle, pas sur la règle.
+
+### SUGGESTION
+
+**S-1. Les références au registre dans le code renvoient à la décision de traitement (D-067), pas à la décision technique (D-070).**
+- **Emplacement** : `auth-log.ts:2`, `auth-route.ts:98`, `account.ts:10`, `auth.ts:15`, `tests/auth/auth-log.test.ts`, en-têtes de `startup.test.ts` et `inscription-erreurs.spec.ts` (D-071 pour AC13).
+- De même, `auth-route.ts:196` cite D-065 alors que l'extension à `/sign-out` est D-069.
+- **Direction** : citer D-070, D-071 et D-069 là où le code applique ces décisions. Un lecteur qui suit D-067 ne trouve qu'une décision d'orchestration.
+
+**S-2. ADR-0005, point 4, dit encore « Duree de session : valeur par defaut de Better-Auth ».**
+- **Emplacement** : `docs/02-architecture/ADR/0005-authentification.md:30`.
+- **Constat** : la durée de 7 jours est bien la valeur par défaut, mais l'absence de prolongation ne l'est pas (D-066). D-066 renvoie vers ce point, qui ne le reflète pas.
+- **Direction** : ajouter « précisé par D-066 : 7 jours fixes, sans prolongation ».
+
+**S-3. Le refus non JSON sur `/sign-out` (D-069) n'a pas de test.**
+- **Emplacement** : `tests/auth/csrf.test.ts`, qui ne couvre que l'inscription et la connexion.
+- **Direction** : ajouter un cas `text/plain` sur `/sign-out` qui vérifie que la session reste ouverte, ou retirer « `/sign-out` compris » de D-069.
+
+**S-4. Restes de péremption dans le journal de tranche.**
+- **Emplacement** : `docs/03-slices/001-progress.md`, sections « Etat » et « Couches ».
+- **Constat** :
+  - La « prochaine étape » cite le registre, déjà fait par `783f0f7`.
+  - Les résultats renvoient à `.logs/test-full-3.log`, alors que la relance de référence (D-072) est `.logs/test-full-4.log`.
+  - « Dernier commit de code : `7b4be9e` » désigne un commit de documentation.
+- **Direction** : mettre l'état à jour avant `close-slice.sh`.
+
+**S-5. La raison de D-071 est en partie inexacte.**
+- **Constat** : `next typegen` écrit aussi dans `.next/types/` (`next-typegen.js:104-136`) pendant que le serveur de test sert `.next`. Ce sont des fichiers de types seulement, donc sans effet constaté, mais « n'écrit pas dans `.next` » est faux.
+- **Direction** : préciser « n'écrit que `.next/types` ».
+
+**S-6. Défaut de mise en forme.**
+- **Emplacement** : `tests/e2e/inscription-erreurs.spec.ts:615` (`],{ useInnerText: true }`).
+- **Constat** : le contrôle ne l'a pas relevé, donc le formateur ne couvre pas ce fichier ou ce motif.
+
+## Historique
+- Commits Conventional Commits, un par correctif (audit M-1, m-2 ; relecture A-2, A-1, A-4 ; documentation), avec le pourquoi dans le corps.
+- Pour ces correctifs, tests et code sont dans le même commit. C'est acceptable pour des correctifs de clôture, mais l'ordre « tests d'abord » n'y est pas vérifiable.
+
+## Bilan
+- **Solide** :
+  - session fixe prouvée par un test discriminant ;
+  - journal Better-Auth réduit à des noms d'erreur ;
+  - refus non JSON et origine étrangère prouvés de bout en bout, avec la base ;
+  - preuves directes d'AC13 (lancement réel de Next et témoin) et d'AC10 (chemin serveur).
+- **Fragile** : la traduction des refus d'inscription vers `INTERNAL` et le branchement de `writeAuthLog` ne sont retenus par aucun test (N-2).
+- **Manquant** : l'exception d'isolation (lecture par e-mail, purge) dans l'ERD (N-1), et des alignements documentaires mineurs (ADR-0005, références D-070, D-071, D-069, journal).
+
+REVIEW: PASS
