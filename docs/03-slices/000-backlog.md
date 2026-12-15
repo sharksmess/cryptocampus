@@ -30,3 +30,6 @@ Constats MINEUR et SUGGESTION des relecteurs de la tranche 001, non traites dans
 - **Contrat `GET /api/auth/get-session`** (contrats, ecart 2) : ajouter un schema `SessionOutput` a `docs/02-architecture/api-contracts/auth.ts` avant qu'un client le consomme.
 - **Lectures de session et purge** (relecture S-1) : `/parcours` lit la session trois fois ; la purge filtre `rate_limits.last_request` et `sessions.expires_at` sans index. Negligeable en V1, a noter dans l'ERD ou a indexer si la volumetrie grandit.
 - **Style client** (relecture S-2) : `SignOutButton.tsx` leve une erreur pour un statut non 2xx attendu ; `components/fields.ts` relit `ErrorBody` a la main au lieu du schema des contrats.
+- **`closeDb()` et singleton d'authentification** (relecture 001, 3e passage, S-A) : `closeDb()` laisse `getAuth()` sur un pool ferme ; reserver l'appel a la fin d'un fichier de test (commentaire) ou remettre aussi l'instance d'auth a zero.
+- **Appel de `signUpRefusalCode` par la route** (relecture 001, 3e passage, S-C) : seule la regle de traduction est testee, pas son appel ; a couvrir si une panne de base devient simulable de bout en bout (D-070).
+- **Commentaire de `restoreServerEnv`** (relecture 001, 3e passage, S-D) : preciser « restaure les variables serveur posees ».

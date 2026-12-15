@@ -248,3 +248,140 @@ Je n'ai pas lancé `pnpm test` et n'ai écrit aucun fichier. J'ai vérifié les 
 - **Manquant** : l'exception d'isolation (lecture par e-mail, purge) dans l'ERD (N-1), et des alignements documentaires mineurs (ADR-0005, références D-070, D-071, D-069, journal).
 
 REVIEW: PASS
+
+## 2026-12-15 — troisieme passage (delta `a942cca..HEAD`), rapport de `code-reviewer` (tel quel)
+
+# Relecture de code, tranche 001 : troisième passage (delta `a942cca..HEAD`)
+
+**Ce que j'ai lu** : les 7 commits du delta (18 fichiers) ; les journaux `.logs/n2-mutation.log`, `.logs/n2-mutation-2.log`, `.logs/s3-mutation.log`, `.logs/test-full-5.log`, `.logs/test-full-6.log` et `.logs/check-5.log` ; `tests/_factory/env.ts` (`loadTestEnv`, `buildServerEnv`) ; `vitest.config.ts` ; `apps/web/src/db/account.ts` en entier ; la section « Isolation » de l'ERD ; D-067 à D-073 dans le registre ; le journal de tranche.
+
+**Ce que je n'ai pas fait** : je n'ai pas lancé `pnpm test` ni écrit de fichier. Je n'ai lu aucun fichier `.env*` ni `*.local.ps1`.
+
+**Résultats annoncés, vérifiés dans les logs** :
+- `test-full-6` : Vitest 20 fichiers, 163/163 ; Playwright 21/21 ;
+- `check-5` (15:31) : typecheck et lint, sans erreur, après le dernier commit de code `52da26d` (15:30).
+
+## Statut des constats du second passage
+
+**N-1 (exceptions d'isolation absentes de l'ERD) : résolu.**
+- `ERD.md:263-273` nomme les deux exceptions, chacune avec son filtre exact :
+  - la lecture d'existence par e-mail normalisé, seulement après `FAILED_TO_CREATE_USER` (D-070) ;
+  - la purge (D-045).
+- J'ai comparé l'ERD au code de `account.ts:31-53` :
+  - `eq(users.email, email)` avec `limit 1` ;
+  - `lt(rateLimits.lastRequest, now - 24 h)` ;
+  - `lt(sessions.expiresAt, now() - 30 jours)` ;
+  - `RETURNING id`, dont seule la longueur est gardée.
+  L'ERD décrit exactement ce que fait le code.
+- L'en-tête de `account.ts` renvoie maintenant à D-070.
+
+**N-2 (traduction des refus et branchement du journal sans test) : résolu. Les tests échouent bien sur l'ancien comportement, j'ai lu les trois logs.**
+- `n2-mutation.log` (ancien comportement « tout 422 → `SIGN_UP_REJECTED` », plus `log: writeAuthLog` retiré) : 4 échecs.
+  - Cas « panne » et « autre 422 » : `expected 'SIGN_UP_REJECTED' to be 'INTERNAL'`.
+  - Options de l'instance : `expected undefined to be [Function writeAuthLog]`.
+  - Ligne de journal : la sortie reçue est la ligne brute de Better-Auth avec `detail` et `parameters`, donc avec l'e-mail. C'est exactement le défaut A-1, désormais retenu par un test.
+- `n2-mutation-2.log` (codes natifs et relecture ignorés) : 3 échecs (deux `USER_ALREADY_EXISTS*`, adresse existante).
+- Avec ces deux mutations, les deux sens de la relecture sont couverts. « Relecture toujours vraie » est détectée par le cas « panne » ; « toujours fausse » par le cas « adresse existante ».
+- `auth-log-wiring.test.ts` passe par l'instance réelle : `getAuth().options.logger` et `(await getAuth().$context).logger`. Il ne passe pas par un mock. Les assertions sont exactes (`toEqual` sur la liste complète des appels à la console, toutes méthodes espionnées).
+- `sign-up-refusal.test.ts` interroge la vraie base et contrôle ses préconditions (`usersCount` à 0 ou 1). Il couvre aussi le corps non JSON en 422.
+- D-070 est corrigé : sa limite porte maintenant sur la panne réelle, pas sur la règle de traduction.
+
+**Extraction `sign-up-refusal.ts` : le comportement ne change pas.**
+- J'ai comparé ligne à ligne le `signUpRefusal` supprimé de `auth-route.ts` et le nouveau `signUpRefusalCode` :
+  - même ensemble de codes ;
+  - même ordre de tests ;
+  - même parsing zod avec `.catch(() => null)` ;
+  - même e-mail (sortie de `SignUpInput`, déjà normalisée) ;
+  - mêmes trois issues.
+- Seule différence : la fonction renvoie un code et `auth-route.ts:102` construit la réponse avec `errorResponse`. Le type `SignUpRefusalCode` est un sous-ensemble littéral d'`ErrorCode`. Toute divergence future serait attrapée par le typecheck à l'appel.
+- La raison de l'extraction est écrite dans le journal (alias `@contracts` non résolu par Vitest), avec les options écartées.
+
+**S-1 (références au registre dans le code) : résolu.**
+- D-070 est cité dans `auth-log.ts`, `auth.ts:14` et `:114`, `auth-route.ts:101`, `sign-up-refusal.ts` et `auth-log.test.ts`.
+- D-071 est cité dans `startup.test.ts`.
+- D-069 est cité dans `auth-route.ts:175-176`.
+- D-067 reste cité comme décision de traitement, ce qui est correct.
+
+**S-2 (ADR-0005, point 4) : résolu** (`0005-authentification.md:30`, renvoi à D-057 et D-066).
+
+**S-3 (refus non JSON sur `/sign-out` sans test) : résolu.**
+- Le test `csrf.test.ts:144-161` vérifie, après l'envoi en `text/plain` :
+  - 400 `INVALID_INPUT` ;
+  - aucun `Set-Cookie` ;
+  - la session toujours valide en base et par `get-session`.
+- Un témoin JSON ferme ensuite la même session.
+- `s3-mutation.log` le confirme : avec `/sign-out` exempté du contrôle, le test reçoit HTTP 200 et échoue.
+
+**S-4 (journal de tranche périmé) : résolu.**
+- L'état, les derniers commits et les logs sont à jour.
+- Le journal cite `test-full-5.log` alors que l'orchestrateur prend `test-full-6.log` comme référence. Les deux sont verts et postérieurs au dernier commit de code : ce n'est pas un défaut.
+
+**S-5 (raison de D-071 en partie inexacte) : résolu.** D-071 et le journal disent maintenant que `next typegen` écrit seulement sous `.next/types`.
+
+**S-6 (défaut de mise en forme) : corrigé.** La cause est identifiée et écrite dans le journal et le commit `52da26d` : aucun formateur, et ESLint ne couvre que `apps/web`. Voir S-B.
+
+**Commentaire de contrat `/sign-out` : fait.**
+- `api-contracts/auth.ts:82-84` documente « 400 `INVALID_INPUT` : corps non JSON (D-069), la session reste ouverte ».
+- Le test de S-3 prouve exactement cette phrase.
+
+**Cohérence registre / journal / code : cohérente.**
+- D-070 (mis à jour), D-071 et D-073 correspondent au journal (section « Correctifs du second passage ») et aux références dans le code.
+- Les hachés de commits cités dans le journal (`3295bf4`, `4501447`, `69926a4`, `52da26d`) existent et ont le contenu annoncé.
+
+## Constats
+
+### BLOQUANT
+Aucun.
+
+### A CORRIGER
+Aucun.
+
+### SUGGESTION
+
+**S-A. `closeDb()` laisse en place l'instance Better-Auth, qui garde le pool fermé.**
+- **Emplacement** : `apps/web/src/db/client.ts:25-31` ; `apps/web/src/lib/auth.ts:74` et `:121` (`let instance`, construit sur `getDb()`).
+- **Constat** :
+  - `closeDb()` remet à zéro `database` et `pool`, mais pas le singleton `instance` d'`auth.ts`.
+  - Après `closeDb()`, tout appel à `getAuth()` dans le même processus utilise un adaptateur Drizzle dont le pool est terminé. L'appel suivant échouerait alors sur « Cannot use a pool after calling end ».
+- **Conséquence** : aujourd'hui aucune.
+  - `closeDb()` n'est appelé qu'en `afterAll`.
+  - Vitest 5 isole chaque fichier de test (réglage `isolate` par défaut, `fileParallelism: false`), donc aucun état ne passe d'un fichier à l'autre.
+  - C'est un piège pour le prochain test qui appellerait `closeDb()` au milieu d'un fichier.
+- **Direction** : dire dans le commentaire de `closeDb` qu'il est réservé à la fin d'un fichier de test et qu'il invalide `getAuth()`. Autre option : remettre aussi l'instance d'auth à zéro.
+
+**S-B. La cause de S-6 (aucun contrôle sur `tests/`) n'est écrite que dans le journal de tranche.**
+- **Emplacement** : `docs/03-slices/001-progress.md:82` ; rien dans `docs/04-runbooks/FRICTION.md`, ni dans le backlog, ni dans le registre.
+- **Constat** : `tests/` n'est couvert ni par ESLint ni par un formateur. C'est un trou d'outillage qui concerne l'usine, pas cette tranche. La règle de documentation range ce type de constat dans FRICTION.
+- **Conséquence** : le journal de tranche ne sera plus lu après la fusion, et le trou se reproduira sans trace.
+- **Direction** : une entrée dans FRICTION, ou une ligne de backlog côté usine.
+
+**S-C. L'appel de `signUpRefusalCode` par la route n'est retenu que par sa forme.**
+- **Emplacement** : `apps/web/src/lib/auth-route.ts:102`.
+- **Constat** : remplacer cet appel par `errorResponse("SIGN_UP_REJECTED")` laisserait la suite verte :
+  - les tests HTTP d'inscription en double attendent `SIGN_UP_REJECTED` ;
+  - le test unitaire teste la fonction, pas son appel.
+  C'est la même nature de trou que le branchement du journal (N-2), mais il faut réécrire une ligne, pas la retirer. D-070 annonce déjà que « seule la règle de traduction est prouvée ».
+- **Direction** : à garder au backlog si un jour une panne de base devient simulable de bout en bout. Aucun travail nécessaire dans cette tranche.
+
+**S-D. Le commentaire de `restoreServerEnv` en promet un peu plus que ce qu'il fait.**
+- **Emplacement** : `tests/support/server-env.ts:4-5`.
+- **Constat** :
+  - `useServerEnv` appelle `loadTestEnv()`, qui ajoute les variables `TEST_*` à `process.env`. `restoreServerEnv` ne restaure que les noms serveur.
+  - Ce n'est donc pas « l'état d'origine » au sens strict. L'effet est nul : ces variables sont celles des tests, et chaque fichier tourne isolé.
+- **Points solides** :
+  - la sauvegarde et la restauration sont correctes, suppression des variables absentes au départ comprise ;
+  - un garde (`if (saved) return`) évite d'écraser la sauvegarde ;
+  - seules les variables du préfixe sont touchées et aucune valeur n'est affichée.
+- **Direction** : préciser « restaure les variables serveur posées ».
+
+**S-E. Historique : le commit `3295bf4` est typé `test` mais contient du code de production.**
+- **Constat** : il contient l'extraction `sign-up-refusal.ts`, le remaniement d'`auth-route.ts` et `closeDb()`.
+- **Pourquoi ce n'est pas grave** : le corps du message le dit clairement, et c'est un correctif de clôture où le test et le code qu'il rend testable vont ensemble. Un type `refactor` ou `fix` aurait mieux décrit le contenu.
+- **Direction** : aucune action requise. Le commit de squash reprendra la description de la PR.
+
+## Bilan
+- **Solide** : N-2 est réellement fermé, avec des tests sur l'instance réelle et la vraie base, et des mutations dont j'ai lu les échecs. L'extraction est strictement équivalente. L'ERD décrit fidèlement les deux exceptions d'isolation. Le refus non JSON sur `/sign-out` est prouvé avec la base et le contrat est aligné.
+- **Fragile** : `closeDb()` laisse le singleton `getAuth()` sur un pool fermé (S-A) ; l'appel de la traduction par la route n'est retenu par aucun test (S-C, limite déjà écrite dans D-070).
+- **Manquant** : l'entrée FRICTION (ou backlog d'usine) pour l'absence de lint et de formateur sur `tests/` (S-B).
+
+REVIEW: PASS

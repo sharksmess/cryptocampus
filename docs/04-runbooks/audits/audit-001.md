@@ -180,3 +180,39 @@ Décision humaine consignée : D-064, complétée par D-068.
 - MINEUR : m-1 seulement (`apps/web/src/lib/env.ts:14` et `:55-62`), déjà au backlog.
 
 AUDIT: PASS
+
+## 2026-12-15 — troisieme passage (delta `a942cca..HEAD`), rapport de `security-auditor` (tel quel)
+
+## Audit de securite, tranche 001, troisieme passage (delta `a942cca..HEAD`)
+
+Ce passage ne relève aucun constat CRITIQUE, MAJEUR ni MINEUR.
+
+### Ce que j'ai vérifié
+- **Extraction de `apps/web/src/lib/sign-up-refusal.ts`** : le comportement est le même que celui de l'ancien `signUpRefusal` d'`auth-route.ts`.
+  - Les quatre branches sont reprises à l'identique et dans le même ordre :
+    - `USER_ALREADY_EXISTS*` donne `SIGN_UP_REJECTED` ;
+    - `FAILED_TO_CREATE_USER` relit la base, puis donne `SIGN_UP_REJECTED` ou `INTERNAL` ;
+    - tout autre 422 donne `INTERNAL` ;
+    - le reste donne `INVALID_INPUT`.
+  - Les gardes 429 et 5xx restent en amont, dans `auth-route.ts:99-100`.
+  - Le client ne reçoit que le code du contrat, passé par `errorResponse` à `auth-route.ts:102`. Le résultat de `emailIsRegistered` ne sort jamais tel quel. Le corps natif est lu par un schéma zod (`NativeError`) et n'est pas recopié.
+  - Le client n'apprend donc rien de plus qu'avant : une adresse déjà inscrite donne toujours `SIGN_UP_REJECTED`, et une panne n'est jamais présentée comme un compte existant.
+- **`closeDb()`** (`apps/web/src/db/client.ts:26`) : elle n'est appelée que dans deux tests (`git grep`) et n'est branchée sur aucune route. Elle remet le singleton à zéro. Elle n'ajoute aucune surface d'attaque.
+- **`tests/support/server-env.ts`** : il ne pose que les noms dérivés des variables `TEST_SERVER_ENV_*`, avec les valeurs de `buildServerEnv`, et les restaure ensuite. Ni ce fichier ni `tests/_factory/env.ts` n'écrivent dans la console. Je n'ai trouvé aucune valeur en dur ni aucun affichage de l'environnement.
+- **Isolation (projet mono-utilisateur, ADR-0001)** : le delta n'ajoute aucune requête dans le code de production. Pour `users`, `sessions` et `rate_limits`, l'ERD décrit fidèlement les exceptions déjà auditées : la lecture d'existence par e-mail normalisé (D-070) et les deux `DELETE` de purge (D-045).
+- **Journal** : `tests/auth/auth-log-wiring.test.ts` prouve que l'instance réelle (`getAuth()`) est branchée sur `writeAuthLog` au niveau warn. Les seules adresses dans les tests sont fictives (`example.org`, et les identités de `newIdentity`). Les changements dans `auth-log.ts` et `auth.ts` ne touchent que des commentaires.
+- **CSRF `/sign-out` (D-069)** : le refus des corps non JSON a lieu avant Better-Auth, pour tous les POST de la liste blanche (`auth-route.ts:178`). Le nouveau test vérifie que la session reste valide en base et qu'aucun cookie n'est renvoyé. Le contrat `auth.ts` documente cette erreur.
+- **Dépendances** : le delta ne change aucun manifeste, et l'orchestrateur le confirme. Je n'ai donc pas relancé l'audit des dépendances, conformément au périmètre limité au delta.
+- Je n'ai lancé aucune commande de test. Je reprends les résultats de l'orchestrateur : Vitest 163/163 et Playwright 21/21 (`.logs/test-full-6.log`).
+
+### Fichiers concernés
+- C:\dev\cryptocampus\apps\web\src\lib\sign-up-refusal.ts
+- C:\dev\cryptocampus\apps\web\src\lib\auth-route.ts
+- C:\dev\cryptocampus\apps\web\src\db\client.ts
+- C:\dev\cryptocampus\tests\support\server-env.ts
+- C:\dev\cryptocampus\tests\auth\sign-up-refusal.test.ts
+- C:\dev\cryptocampus\tests\auth\auth-log-wiring.test.ts
+- C:\dev\cryptocampus\tests\auth\csrf.test.ts
+- C:\dev\cryptocampus\docs\02-architecture\ERD.md
+
+AUDIT: PASS
