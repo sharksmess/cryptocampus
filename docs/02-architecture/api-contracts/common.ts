@@ -37,7 +37,7 @@ export const ErrorCode = z.enum([
   "SIGN_UP_REJECTED",
   /** 401 : identifiants refuses, message identique pour e-mail inconnu ou mauvais mot de passe (CA-02.2). */
   "INVALID_CREDENTIALS",
-  /** 429 : limiteur de connexions (CA-02.3). */
+  /** 429 : limiteur de connexions (CA-02.3) et d'inscriptions (D-051). */
   "RATE_LIMITED",
   /** 500 : erreur inattendue ; aucun detail interne ni secret dans le message. */
   "INTERNAL",

@@ -175,11 +175,11 @@ describe("AC3 — e-mail deja inscrit : SIGN_UP_REJECTED, doublon et concurrence
 
   it("AC3 — trois inscriptions concurrentes du meme e-mail : exactement un compte, les autres SIGN_UP_REJECTED, jamais 500", async () => {
     const who = newIdentity("ac3-concurrence");
+    // Remise a zero une seule fois avant la rafale : trois requetes passent le limiteur (max 3).
     await resetRateLimits();
     const results = await Promise.all(
       [0, 1, 2].map(() => post("/api/auth/sign-up/email", signUpBody(who), { resetLimiter: false })),
     );
-    // Remise a zero une seule fois avant la rafale : trois requetes passent le limiteur (max 3).
     const statuses = results.map((r) => r.status);
     for (const r of results) expect(r.status, describeResponse(r)).toBeLessThan(500);
     expect(statuses.filter((s) => s === 200), JSON.stringify(results.map(describeResponse))).toHaveLength(1);

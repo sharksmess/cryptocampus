@@ -35,6 +35,8 @@ export const Password = z
  *    (CA-01.2, CA-01.4) ; aucun compte cree.
  *  - 400 SIGN_UP_REJECTED : e-mail deja inscrit ; message identique a tout autre refus lie
  *    a l'existence du compte (CA-01.3).
+ *  - 429 RATE_LIMITED : 4e inscription depuis une meme IP client dans la fenetre du limiteur
+ *    (3 par 15 minutes, refusees ou reussies, D-051) ; aucun compte cree.
  */
 export const SignUpInput = z.object({
   email: Email,
