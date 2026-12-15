@@ -1,9 +1,11 @@
 /**
- * Seuls acces directs de notre code aux tables Better-Auth (ERD « Isolation », exceptions nommees) :
+ * Seuls acces directs de notre code aux tables Better-Auth, chacun nomme dans l'ERD (section
+ * « Isolation », exceptions nommees, et colonne « Filtre » de `users`, `sessions`, `rate_limits`) :
  *  - lecture de `users.age_declared_at`, filtree sur l'utilisateur que Better-Auth vient
  *    d'authentifier cote serveur (jamais un identifiant venu de la requete) ;
  *  - existence d'une adresse, relue seulement apres un echec de creation de compte pour
- *    distinguer « deja inscrite » d'une panne (D-067) ; le resultat ne sort jamais tel quel ;
+ *    distinguer « deja inscrite » d'une panne (D-070) ; filtre sur l'e-mail normalise venu du corps,
+ *    seule lecture avant authentification ; le resultat ne sort jamais tel quel ;
  *  - purge a la connexion (D-045) : deux DELETE bornes, sans lien avec un utilisateur.
  */
 import { eq, lt, sql } from "drizzle-orm";
