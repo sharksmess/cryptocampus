@@ -11,12 +11,21 @@ import { authSchema } from "./schema";
 export type Database = NodePgDatabase<typeof authSchema>;
 
 let database: Database | undefined;
+let pool: pg.Pool | undefined;
 
 export function getDb(): Database {
   if (!database) {
     const env = loadServerEnv();
-    const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5, idleTimeoutMillis: 10_000 });
+    pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5, idleTimeoutMillis: 10_000 });
     database = drizzle(pool, { schema: authSchema });
   }
   return database;
+}
+
+/** Ferme le pool du processus (tests qui appellent `getDb` directement) ; sans effet s'il n'existe pas. */
+export async function closeDb(): Promise<void> {
+  const current = pool;
+  pool = undefined;
+  database = undefined;
+  await current?.end();
 }

@@ -14,8 +14,9 @@
 import { z } from "zod";
 import { type PublicUser, SignInInput, SignUpInput } from "@contracts/auth";
 import { type ErrorBody, type ErrorCode, errorStatus } from "@contracts/common";
-import { ageDeclaredAtOf, emailIsRegistered, purgeOnSignIn } from "../db/account";
+import { ageDeclaredAtOf, purgeOnSignIn } from "../db/account";
 import { getAuth } from "./auth";
+import { signUpRefusalCode } from "./sign-up-refusal";
 
 const AUTH_BASE_PATH = "/api/auth";
 
@@ -75,11 +76,6 @@ function withCookiesOf(source: Response, target: Response): Response {
 
 const NativeAuthBody = z.object({ user: z.object({ id: z.string().min(1), email: z.string().min(1) }) });
 
-async function nativeErrorCode(response: Response): Promise<string | undefined> {
-  const parsed = z.object({ code: z.string() }).safeParse(await response.json().catch(() => null));
-  return parsed.success ? parsed.data.code : undefined;
-}
-
 /** Reponse native reussie -> `{ user: PublicUser }`, cookies conserves ; INTERNAL si l'invariant casse. */
 async function publicUserResponse(native: Response): Promise<Response> {
   const parsed = NativeAuthBody.safeParse(await native.json().catch(() => null));
@@ -89,24 +85,6 @@ async function publicUserResponse(native: Response): Promise<Response> {
   if (declaredAt === null) return errorResponse("INTERNAL");
   const user: PublicUser = { id, email, ageConfirmedAt: declaredAt.toISOString() };
   return withCookiesOf(native, Response.json({ user }, { status: 200 }));
-}
-
-/** Codes Better-Auth d'une inscription refusee parce que l'adresse est deja inscrite. */
-const SIGN_UP_EXISTING_CODES = new Set(["USER_ALREADY_EXISTS", "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"]);
-
-/**
- * Refus d'inscription (D-067) : `SIGN_UP_REJECTED` seulement si l'adresse existe. Better-Auth
- * renvoie `FAILED_TO_CREATE_USER` pour toute erreur de creation (course sur l'index unique, mais
- * aussi panne de base) : l'existence est alors relue en base ; sinon `INTERNAL`.
- */
-async function signUpRefusal(native: Response, email: string): Promise<Response> {
-  const code = await nativeErrorCode(native);
-  if (code !== undefined && SIGN_UP_EXISTING_CODES.has(code)) return errorResponse("SIGN_UP_REJECTED");
-  if (code === "FAILED_TO_CREATE_USER") {
-    return (await emailIsRegistered(email)) ? errorResponse("SIGN_UP_REJECTED") : errorResponse("INTERNAL");
-  }
-  if (native.status === 422) return errorResponse("INTERNAL");
-  return errorResponse("INVALID_INPUT");
 }
 
 async function signUp(request: Request): Promise<Response> {
@@ -120,7 +98,8 @@ async function signUp(request: Request): Promise<Response> {
   if (native.ok) return publicUserResponse(native);
   if (native.status === 429) return errorResponse("RATE_LIMITED");
   if (native.status >= 500) return errorResponse("INTERNAL");
-  return signUpRefusal(native, email);
+  // Refus d'inscription (D-070) : `SIGN_UP_REJECTED` seulement si l'adresse existe.
+  return errorResponse(await signUpRefusalCode(native, email));
 }
 
 async function signIn(request: Request): Promise<Response> {
@@ -193,7 +172,8 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
   const path = pathname.startsWith(`${AUTH_BASE_PATH}/`) ? pathname.slice(AUTH_BASE_PATH.length) : "";
   const handler = ROUTES[`${request.method} ${path}`];
   if (!handler) return new Response(null, { status: 404 });
-  // Seul le JSON est accepte (D-065) : un formulaire tiers en text/plain ne passe pas, et le
+  // Seul le JSON est accepte, sur tous les POST de la liste blanche, `/sign-out` compris
+  // (D-065, etendu par D-069) : un formulaire tiers en text/plain ne passe pas, et le
   // refus a lieu avant Better-Auth, donc sans compter dans le limiteur (comme un corps invalide).
   if (request.method === "POST" && !isJson(request)) return errorResponse("INVALID_INPUT");
   try {
