@@ -23,3 +23,7 @@ next-env.d.ts
 .claude/settings.json.bak-*
 .DS_Store
 Thumbs.db
+
+# --- tranche 001 : sorties de Playwright ---
+test-results/
+playwright-report/
