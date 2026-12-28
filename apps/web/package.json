@@ -12,9 +12,9 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.32",
     "drizzle-orm": "0.45.4",
-    "next": "16.5.1",
+    "next": "16.5.3",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -23,11 +23,11 @@
   "devDependencies": {
     "@types/node": "24.9.2",
     "@types/pg": "8.23.1",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.3",
     "typescript": "6.0.3"
   }
 }
